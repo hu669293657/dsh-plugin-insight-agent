@@ -1,0 +1,10 @@
+﻿=== t21-unrelated-tool exit=0 elapsed=10s session=session-e5e7f0f1-e290-4be3-b2b4-69e02be311ef ===
+tools:  {"message":"今天天气怎么样"}
+stderr: [insight][warn] [insight] 当前 DSH 未提供 connection.rpc，插件 Web UI 的数据通道不可用（工具与诊断功能不受影响）
+final: 已按要求调用 `insight_analyze`，message 为“今天天气怎么样”。
+
+工具返回：
+
+> 该消息与诊断无关，未创建或修改诊断任务。
+
+也就是说，智析插件判断这条消息不属于诊断/分析类问题，因此没有创建诊断任务，也没有产生报告。如果你确实想测试诊断流程，可以换成一条带问题描述或日志路径的消息（例如“训练时报错中断，日志在 D:\logs”），我再调用一次。

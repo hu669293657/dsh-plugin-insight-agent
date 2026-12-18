@@ -1,0 +1,2 @@
+[insight][warn] [insight] 当前 DSH 未提供 connection.rpc，插件 Web UI 的数据通道不可用（工具与诊断功能不受影响）
+[insight][warn] [insight] 保存任务计划失败: ENOENT: no such file or directory, rename 'D:\dsh-insight-data-test\cases\CASE-20261218-0002\task_plan.json.26976.1797567996305.tmp' -> 'D:\dsh-insight-data-test\cases\CASE-20261218-0002\task_plan.json'

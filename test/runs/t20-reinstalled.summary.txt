@@ -1,0 +1,14 @@
+﻿=== t20-reinstalled exit=0 elapsed=9s session=session-be413c10-1232-4446-a386-2b4d45e41c83 ===
+tools:  {"action":"list"}
+stderr: [insight][warn] [insight] 当前 DSH 未提供 connection.rpc，插件 Web UI 的数据通道不可用（工具与诊断功能不受影响）
+final: Skill 根目录：`D:\dsh-plugin`；识别 7 个（可用 7，启用 7，冲突 0，失败 0）
+
+Skill 名称列表：
+
+1. ascend-dump-analyzer
+2. cluster-analysis
+3. cluster-compare
+4. cpu-host-performance
+5. ibmc-analyzer
+6. issue-analyzer
+7. prof-compare

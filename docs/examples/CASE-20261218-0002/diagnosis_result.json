@@ -1,0 +1,2933 @@
+{
+  "schema": "insight-agent/diagnosis-result@1",
+  "caseId": "CASE-20261218-0002",
+  "version": 1,
+  "generatedAt": "2026-12-18T04:38:14.601Z",
+  "status": "waiting_for_data",
+  "problem": "同一模型的 NPU 训练比 GPU 慢，帮我分析为什么。GPU/NPU 算子比对结果：D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20；NPU 所在机器的 Host 采集包：D:\\harness\\work\\pkg_win",
+  "goal": "",
+  "summary": "现有证据不足以解释用户所述“同一模型 NPU 训练比 GPU 慢”。现有比对样本反而显示 NPU 单 step E2E 为 4663.66 ms、H20 为 6773.08 ms，NPU 约为 0.689×（E001）；但算子与通信匹配覆盖极低、NPU dtype 缺失，不能据此做全局算子归因（E002、E004、E008）。Host 包来自另一套 host_stress_train 负载，且 trace 仅覆盖 1 秒并存在大量 overrun，不能用于解释该比对（E013、E020）。当前只能确认若干局部 NPU 劣化：_swiglu_bf16_backward_kernel、allreduce/reducescatter，以及 Host 侧 copy_/to/_to_copy 开销（E005、E006、E007）；它们与用户实际慢场景的关联尚未建立，因此目前没有可确认的全局根因。",
+  "conclusions": {
+    "confirmed": [
+      {
+        "title": "现有比对样本未复现“NPU 更慢”，而是 NPU 单 step E2E 更短",
+        "evidenceIds": [
+          "E001"
+        ],
+        "impact": "该样本中 NPU 比 H20 快 2109.42 ms；Free Time 增加 166.08 ms，其中纯 Free 增加 431.37 ms。该结果只适用于当前比对样本，不能外推到用户实际慢场景。"
+      },
+      {
+        "title": "现有算子和通信比对产物不足以支持全局 Top-N 归因",
+        "evidenceIds": [
+          "E002",
+          "E003",
+          "E004",
+          "E008",
+          "E011"
+        ],
+        "impact": "大量耗时落在未匹配行，通信两侧 100% 未匹配，NPU 输入 dtype 全部缺失，且已有解析结果存在漏读和误判；直接采用“Top10 劣化”“nccldevkernel 极端改善”等结果会误导优化方向。"
+      },
+      {
+        "title": "_swiglu_bf16_backward_kernel 是现有样本中最大的同名同次数单点劣化",
+        "evidenceIds": [
+          "E005"
+        ],
+        "impact": "两侧均调用 96 次，NPU 3.152 ms/次、GPU 0.332 ms/次，NPU 慢 9.49×，增加约 270.7 ms，占 NPU device 时间约 8.9%；其内部根因仍未知。"
+      },
+      {
+        "title": "现有样本中 NPU allreduce 和 reducescatter 存在真实耗时劣化",
+        "evidenceIds": [
+          "E006"
+        ],
+        "impact": "allreduce 6 次，NPU 312.83 ms、GPU 138.17 ms，增加约 174.66 ms；reducescatter 22 次，增加约 10.70 ms。现有证据不能区分传输、等待、rank 负载不均或同步点问题。"
+      },
+      {
+        "title": "NPU Host 侧记录了显著 copy_/类型转换/标量同步 self 时间",
+        "evidenceIds": [
+          "E007"
+        ],
+        "impact": "aten::copy_ self 为 1513.47 ms，aten::to/_to_copy total 约 1520 ms，_local_scalar_dense 为 278.41 ms；方向上与增加的 Free Time 相符，但尚无同窗时间线证明这些 API 导致了 Free Time。"
+      },
+      {
+        "title": "现有 Host 采集包与 GPU/NPU 算子比对不是同一训练负载，且 trace 不完整",
+        "evidenceIds": [
+          "E013",
+          "E020",
+          "E021"
+        ],
+        "impact": "Host 包对应 host_stress_train，而比对目录对应 DeepEP rank0 vs H20；trace 仅 1 秒、434/640 CPU 有事件并有 4,278,135 次 overrun，且无同窗 Device 时间线，因此不能把其中的 IRQ、NUMA、AICore 或线程现象归因到现有算子差异。"
+      }
+    ],
+    "likely": [],
+    "hypotheses": [
+      {
+        "title": "在现有比对样本中，NPU E2E 变慢主要由少数 Device kernel 造成",
+        "evidenceIds": [
+          "E001",
+          "E005"
+        ],
+        "needs": "该假设已被当前样本的 E2E 方向否定；若要评估用户实际慢场景，需提供该场景的同配置原始 profiling。",
+        "id": "H001",
+        "status": "refuted"
+      },
+      {
+        "title": "用户实际慢场景存在 Host API、算子下发或 Host/Device overlap 不佳，造成 Device Free Time 增加",
+        "evidenceIds": [
+          "E001",
+          "E007",
+          "E013",
+          "E020"
+        ],
+        "needs": "需要慢场景同窗的 NPU Host API 时间戳、Device 时间线和完整 CPU trace，并量化 Free 区间前是否由 copy_/to/item/synchronize 阻塞。",
+        "id": "H002",
+        "status": "open"
+      },
+      {
+        "title": "DeepEP/HCCL 通信、同步、内存拷贝或布局/类型转换是实际慢场景的主要额外开销",
+        "evidenceIds": [
+          "E006",
+          "E007",
+          "E010"
+        ],
+        "needs": "需要各 rank 通信前后算子时间戳、Wait/Transmit 分解、copy_ 的 H2D/D2H/类型转换语义及对应 shape/dtype。",
+        "id": "H003",
+        "status": "open"
+      },
+      {
+        "title": "部分表观差异来自异名、拆核、未匹配算子、精度字段缺失或解析口径错误",
+        "evidenceIds": [
+          "E002",
+          "E003",
+          "E004",
+          "E008",
+          "E011"
+        ],
+        "needs": "已确认存在此类问题；仍需原始 profiling 才能重建可信的同名、同 shape、同 dtype、同次数对照。",
+        "id": "H004",
+        "status": "confirmed"
+      },
+      {
+        "title": "现有 Host 包不是产生 GPU/NPU 比对结果的同一次训练窗口",
+        "evidenceIds": [
+          "E013"
+        ],
+        "needs": "若继续调查 Host 路径，需要在实际慢场景中同步复采 Host 与 Device 证据。",
+        "id": "H005",
+        "status": "confirmed"
+      },
+      {
+        "title": "_swiglu_bf16_backward_kernel 的 9.49× 单次耗时差源于输入布局、非连续访问、未融合实现或精度/执行路径差异",
+        "evidenceIds": [
+          "E005",
+          "E008"
+        ],
+        "needs": "需要该 kernel 的输入输出 shape、dtype、连续性、调用栈和 NPU kernel_details；当前 NPU dtype 全为 N/A，无法验证。",
+        "id": "H006",
+        "status": "open"
+      },
+      {
+        "title": "NPU 的 copy_/to/_to_copy、标量读取或同步造成下发断流，并贡献了增加的 Free Time",
+        "evidenceIds": [
+          "E001",
+          "E007"
+        ],
+        "needs": "需要同一 step 的 Host API 与 Device Free 区间逐时间戳对齐，并确认 copy_ 是否为同步 H2D/D2H、隐式 dtype 转换或 profiler 嵌套计时。",
+        "id": "H007",
+        "status": "open"
+      },
+      {
+        "title": "NPU allreduce 劣化主要来自等待、rank 间负载不均或同步点位置，而非链路带宽",
+        "evidenceIds": [
+          "E006",
+          "E010"
+        ],
+        "needs": "需要所有 rank 的 allreduce 起止时间、前后算子、Wait/Transmit 和 rank skew；当前仅能确认总耗时与 NPU 内部等待占比，不能确认原因。",
+        "id": "H008",
+        "status": "open"
+      },
+      {
+        "title": "用户所述“NPU 更慢”对应不同配置、不同 step 区间或不同 E2E 统计口径",
+        "evidenceIds": [
+          "E001",
+          "E013"
+        ],
+        "needs": "需要用户确认模型、batch、序列长度、dtype、DP/TP/PP/EP、world size、梯度累积、compile/CUDA Graph、step 范围以及实际 wall-clock。",
+        "id": "H009",
+        "status": "open"
+      },
+      {
+        "title": "sq_send_trigger_irq 单核集中可能造成部分 die 的提交瓶颈",
+        "evidenceIds": [
+          "E013",
+          "E017",
+          "E018",
+          "E020",
+          "E021"
+        ],
+        "needs": "当前仅在无关的 host_stress_train 和残缺 trace 中观察到，暂不用于本案例；只有同窗 Host/Device trace 显示提交间隙与 IRQ 核争用相关时才重新打开。",
+        "id": "H010",
+        "status": "dropped"
+      },
+      {
+        "title": "1 秒残缺 trace 可能低估业务线程与中断核争用及长尾唤醒延迟",
+        "evidenceIds": [
+          "E013",
+          "E020"
+        ],
+        "needs": "当前 Host 包已与目标比对无关，因此不再围绕该包复采；如实际慢场景需要 Host 分析，再采集完整同窗 trace。",
+        "id": "H011",
+        "status": "dropped"
+      },
+      {
+        "title": "host_stress_train 的 CPU/IRQ 特征可代表真实 DeepEP 业务负载",
+        "evidenceIds": [
+          "E013"
+        ],
+        "needs": "已被负载不一致否定，不再将 host_stress_train 的 Host 现象外推到本案例。",
+        "id": "H012",
+        "status": "dropped"
+      }
+    ],
+    "excluded": [
+      {
+        "title": "现有比对产物可以直接证明“NPU 比 H20 慢”",
+        "evidenceIds": [
+          "E001"
+        ]
+      },
+      {
+        "title": "现有“劣化 Top10”可直接作为 NPU 变慢根因",
+        "evidenceIds": [
+          "E002",
+          "E003",
+          "E011"
+        ]
+      },
+      {
+        "title": "nccldevkernel 从 849457 us 降至 0 us 代表通信极端改善",
+        "evidenceIds": [
+          "E004"
+        ]
+      },
+      {
+        "title": "现有数据证明两侧精度一致",
+        "evidenceIds": [
+          "E008"
+        ]
+      },
+      {
+        "title": "现有内存零值说明两侧内存无差异",
+        "evidenceIds": [
+          "E011"
+        ]
+      },
+      {
+        "title": "GPU 侧没有 Attention 耗时",
+        "evidenceIds": [
+          "E009"
+        ]
+      },
+      {
+        "title": "当前 Host 包中的 CPU/IRQ/NUMA 现象可直接解释已有 GPU/NPU 比对",
+        "evidenceIds": [
+          "E013",
+          "E020",
+          "E021"
+        ]
+      },
+      {
+        "title": "host_stress_train 窗口内存在 CPU 降频、整机 CPU 饱和、容器限流、显著调度排队或 DataLoader 瓶颈",
+        "evidenceIds": [
+          "E014",
+          "E015",
+          "E016",
+          "E019",
+          "E022",
+          "E023",
+          "E024"
+        ]
+      },
+      {
+        "title": "host_stress_train 的内存页偏斜本身证明存在远端 NUMA 访存瓶颈",
+        "evidenceIds": [
+          "E025",
+          "E026"
+        ]
+      }
+    ],
+    "unknown": [
+      {
+        "title": "用户实际慢场景是否与现有比对属于相同模型、配置、step 和统计口径",
+        "reason": "现有样本方向相反，且 Host 包来自另一负载；缺少运行配置与训练日志，无法关联（E001、E013）。",
+        "evidenceIds": []
+      },
+      {
+        "title": "_swiglu_bf16_backward_kernel 为何单次慢 9.49×",
+        "reason": "只有同名同次数耗时对照，缺少 shape、dtype、连续性、调用栈和 kernel 内部数据（E005、E008）。",
+        "evidenceIds": []
+      },
+      {
+        "title": "NPU 增加的 Free Time 是否由 Host copy/类型转换/同步造成",
+        "reason": "Host API self 时间与 Free Time 方向一致，但没有同窗时间戳对齐，且当前 Host 包无关且不完整（E001、E007、E013、E020）。",
+        "evidenceIds": []
+      },
+      {
+        "title": "allreduce/reducescatter 劣化是传输、等待、负载不均还是同步点问题",
+        "reason": "现有数据只有聚合耗时和 NPU 内部 Wait/Transmit 构成，没有各 rank 时间线与前后算子关联（E006、E010）。",
+        "evidenceIds": []
+      },
+      {
+        "title": "IRQ 集中、NUMA 页偏斜或无绑核是否影响用户实际慢场景",
+        "reason": "相关证据来自不同负载和残缺 trace，且缺 NPU→CPU 硬件亲和、IRQ affinity 与同窗 Device 时间线（E013、E017、E020、E021、E025、E026）。",
+        "evidenceIds": []
+      }
+    ],
+    "rootCauses": [
+      {
+        "title": "_swiglu_bf16_backward_kernel 是现有样本中约 270.7 ms 的直接局部耗时贡献项，但其内部根因未确定",
+        "confidence": "confirmed",
+        "evidenceIds": [
+          "E005"
+        ],
+        "impact": "仅确认对当前 NPU device 时间约 8.9% 的局部影响；没有证据证明它是用户实际慢场景的全局根因。",
+        "fix": "先取得该 kernel 的 shape、dtype、连续性和调用栈，再检查 NPU kernel 实现、非连续输入处理及与 _SwigluAndGroupGemmBackward 的融合机会；不要在缺少数值等价验证时直接替换或融合。",
+        "risk": "融合或替换 kernel 可能改变梯度数值、临时内存、同步行为和算子兼容性；应先在单算子与单 step 环境验证，再灰度到训练。",
+        "verification": "在相同 shape、dtype、layout 和 96 次调用下比较单次 p50/p95、端到端 step 时间及梯度误差，并确认没有引入额外同步或显存峰值。"
+      },
+      {
+        "title": "Host 侧 copy_/类型转换/标量同步可能造成下发断流并贡献 Free Time",
+        "confidence": "hypothesis",
+        "evidenceIds": [
+          "E001",
+          "E007"
+        ],
+        "impact": "可能解释现有样本中纯 Free 增加 431.37 ms 的一部分，但当前无法量化，也不能排除 profiler 嵌套计时或异步等待。",
+        "fix": "确认 copy_ 的 H2D/D2H、dtype 转换和同步语义；评估消除隐式转换、使用连续布局、异步拷贝、pinned memory、融合转换以及减少 item/_local_scalar_dense/Event::synchronize。",
+        "risk": "异步化可能引入数据竞争或改变同步语义；dtype 融合可能改变数值；pinned memory 和缓存可能增加内存占用。",
+        "verification": "将 Host API 起止时间与 Device Free 区间逐段对齐，统计由 copy_/to/item/sync 覆盖的 Free 比例；优化前后比较同一 step 的 Free、Host self、Device 利用率和结果一致性。"
+      },
+      {
+        "title": "allreduce/reducescatter 劣化可能来自等待、rank 负载不均或同步点位置",
+        "confidence": "hypothesis",
+        "evidenceIds": [
+          "E006",
+          "E010"
+        ],
+        "impact": "现有样本中 allreduce 增加约 174.66 ms、reducescatter 增加约 10.70 ms；尚不能归因于带宽或通信算法。",
+        "fix": "先对齐所有 rank 的通信前后算子时间线，检查 rank skew、等待区间和同步点；仅在确认负载不均或 overlap 不足后，再评估均衡、延后同步或通信重叠，不应先改通信算法。",
+        "risk": "调整同步或 overlap 可能引入死锁、改变梯度同步时序或降低其他 rank 吞吐；需要全 rank 验证。",
+        "verification": "比较各 rank 的通信入口时间、Wait/Transmit、完成时间差和前后算子空泡；优化后确认调用次数、消息大小、结果一致性和多 step 稳定性。"
+      }
+    ],
+    "recommendations": [
+      "先确认用户实际慢场景的模型、batch、序列长度、dtype、并行切分、world size、step 区间和 wall-clock；在确认前，不应把当前样本的“NPU 快 31%”或任何局部劣化写成用户场景的全局结论（E001、E013）。",
+      "如果实际慢场景与当前比对不同，应停止使用当前比对和 pkg_win 做因果归因，改为收集该慢场景的同配置原始 profiling（E001、E013、E020）。",
+      "取得原始数据后，使用 prof-compare 的 `--use_input_shape` 重新配对，并同时核对调用次数、dtype、layout 和 step；不要采信未匹配 Top10、nccldevkernel 极端改善或内存零值结论（E002、E003、E004、E008、E011）。",
+      "优化优先级可先放在 _swiglu_bf16_backward_kernel、Host copy/类型转换/同步和 allreduce 等待分解，但必须先证明它们与实际慢场景同窗且位于关键路径（E005、E006、E007）。",
+      "当前不要依据 pkg_win 修改绑核、IRQ affinity、NUMA 策略或通信配置；该包负载不匹配且 trace 不完整（E013、E020、E025、E026）。",
+      "任何重新 profiling、ftrace 采集、压力测试、绑核或配置修改都可能影响训练；不得默认在生产环境执行，必须取得用户授权。"
+    ],
+    "verification": [
+      "在 GPU 与 NPU 两侧使用完全相同的模型配置、batch、序列长度、dtype、并行切分和 step 范围，排除 warmup 后比较多 step wall-clock 的中位数与 p95；不要只比较单个 profiler step（E001）。",
+      "重新比对时要求同名、同 shape、同 dtype、同调用次数；对未匹配项单独列出，禁止把 base=0 的新增项计为劣化（E002、E003、E008）。",
+      "对 _swiglu_bf16_backward_kernel 做单 kernel A/B：固定 96 次及输入签名，比较单次耗时、梯度误差、显存和 step E2E（E005）。",
+      "对 Host 路径做时间戳对齐：量化 copy_/to/_to_copy/item/synchronize 与 Device Free 区间重合比例，并验证异步化后无竞争、无额外同步（E001、E007）。",
+      "对通信做全 rank 时间线验证：分解入口等待、传输、rank skew 和前后算子空泡，再决定是否调整同步或 overlap（E006、E010）。",
+      "若复采 Host trace，检查实际时间跨度、CPU 覆盖、trace_overrun、dropped、`.read_error` 和 Device 时间线是否同窗；不完整 trace 不用于定量结论（E020、E021）。"
+    ],
+    "contradictions": [
+      {
+        "between": [
+          "用户陈述",
+          "T01"
+        ],
+        "description": "用户称 NPU 更慢，而现有比对样本显示 NPU E2E 更短。",
+        "resolution": "unresolved",
+        "evidenceIds": [
+          "E001",
+          "E002",
+          "E008",
+          "E013"
+        ],
+        "note": "可能是不同配置、step、rank/world size、统计口径或 profiler 影响；必须用实际慢场景的运行配置和原始数据对齐，不能用当前样本覆盖用户陈述。"
+      },
+      {
+        "between": [
+          "compare_summary_CN.md",
+          "总体性能比对.csv"
+        ],
+        "description": "前者称通信约 98% 是等待，后者按 NPU 未掩盖通信计算得到 Wait 581.45 ms、占 71.8%，Transmit 占 28.2%。",
+        "resolution": "resolved",
+        "evidenceIds": [
+          "E004",
+          "E010"
+        ],
+        "note": "当前总体表内应采用 71.8% 这一直接计算值；由于跨平台通信名称 100% 未匹配，该比例只能用于 NPU 内部构成，不能证明 GPU/NPU 通信差异原因。"
+      },
+      {
+        "between": [
+          "trace 声明窗口",
+          "实际导出 trace"
+        ],
+        "description": "采集声明为 10 秒，但实际 trace 仅覆盖 1 秒且仅 434/640 CPU 有事件。",
+        "resolution": "resolved",
+        "evidenceIds": [
+          "E020"
+        ],
+        "note": "所有基于该 trace 的调度和中断结论只能限定在 1 秒、434 核的残缺窗口。"
+      },
+      {
+        "between": [
+          "family_compare.json",
+          "gpu_families_verify.json"
+        ],
+        "description": "前者显示 GPU Attention 为 0，后者识别到 FlashAttnBwdSm90 28 次、111.28 ms。",
+        "resolution": "resolved",
+        "evidenceIds": [
+          "E009"
+        ],
+        "note": "Flash Attention backward 被分类规则归入稠密 GEMM 族，GPU 并非没有 Attention 耗时。"
+      }
+    ],
+    "lintIssues": []
+  },
+  "inputs": [
+    {
+      "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+      "kind": "dir",
+      "addedAt": "2026-12-18T04:23:39.746Z",
+      "updatedAt": "2026-12-18T04:23:39.746Z",
+      "digest": "7729ab2cbaa6b5801643fae51fc7bf68a3d53297db4c79a9daf4de8e199dc12d",
+      "bytes": 5271682,
+      "fileCount": 17,
+      "timeRange": {
+        "from": "2026-11-09T09:35:23.789Z",
+        "to": "2026-11-09T09:40:43.588Z"
+      },
+      "datasets": [
+        {
+          "kind": "compare-result",
+          "label": "Prof 比对结果",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx",
+          "fileCount": 1,
+          "bytes": 1250298,
+          "confidence": "high"
+        },
+        {
+          "kind": "compare-result",
+          "label": "Prof 比对结果",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+          "fileCount": 3,
+          "bytes": 1140500,
+          "confidence": "high"
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv",
+          "fileCount": 7,
+          "bytes": 2822408,
+          "confidence": "medium"
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+          "fileCount": 5,
+          "bytes": 41728,
+          "confidence": "medium"
+        }
+      ],
+      "notes": [],
+      "providedBy": "user"
+    },
+    {
+      "path": "D:\\harness\\work\\pkg_win",
+      "kind": "dir",
+      "addedAt": "2026-12-18T04:23:39.746Z",
+      "updatedAt": "2026-12-18T04:23:39.746Z",
+      "digest": "86f9be4ccd9717812b0b5bfcd5c80e28f8f91a7cc69ce65472790e331978262f",
+      "bytes": 1040673860,
+      "fileCount": 982,
+      "timeRange": {
+        "from": "2026-11-23T11:35:03.867Z",
+        "to": "2026-11-23T16:53:16.000Z"
+      },
+      "datasets": [
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win",
+          "fileCount": 7,
+          "bytes": 792556203,
+          "confidence": "high"
+        },
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\host",
+          "fileCount": 1,
+          "bytes": 2,
+          "confidence": "high"
+        },
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound",
+          "fileCount": 317,
+          "bytes": 247164213,
+          "confidence": "medium"
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment",
+          "fileCount": 18,
+          "bytes": 327675,
+          "confidence": "medium"
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound",
+          "fileCount": 5,
+          "bytes": 255942,
+          "confidence": "medium"
+        },
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\trace_stats",
+          "fileCount": 640,
+          "bytes": 93297,
+          "confidence": "medium"
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\ascend",
+          "fileCount": 5,
+          "bytes": 1213,
+          "confidence": "medium"
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\host",
+          "fileCount": 7,
+          "bytes": 243,
+          "confidence": "medium"
+        },
+        {
+          "kind": "comm-test",
+          "label": "通信/网络测试结果",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\ascend",
+          "fileCount": 1,
+          "bytes": 197,
+          "confidence": "medium"
+        },
+        {
+          "kind": "table",
+          "label": "表格数据",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound",
+          "fileCount": 1,
+          "bytes": 612,
+          "confidence": "low"
+        }
+      ],
+      "notes": [],
+      "providedBy": "user"
+    }
+  ],
+  "dataItems": [
+    {
+      "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+      "kind": "dir",
+      "exists": true,
+      "bytes": 5271682,
+      "fileCount": 17,
+      "timeRange": {
+        "from": "2026-11-09T09:35:23.789Z",
+        "to": "2026-11-09T09:40:43.588Z"
+      },
+      "datasets": [
+        {
+          "kind": "compare-result",
+          "label": "Prof 比对结果",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx",
+          "anchor": "chinese_xlsx",
+          "fileCount": 1,
+          "bytes": 1250298,
+          "confidence": "high",
+          "basis": [
+            "文件名匹配 compare.*\\.xlsx$|performance_comparison.*\\.xlsx$"
+          ],
+          "samples": [
+            "chinese_xlsx/compare_chinese_result.xlsx"
+          ]
+        },
+        {
+          "kind": "compare-result",
+          "label": "Prof 比对结果",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+          "anchor": "",
+          "fileCount": 3,
+          "bytes": 1140500,
+          "confidence": "high",
+          "basis": [
+            "文件名匹配 compare.*\\.xlsx$|performance_comparison.*\\.xlsx$"
+          ],
+          "samples": [
+            "compare_analysis_report.html",
+            "compare_analysis_result.json",
+            "performance_comparison_result_20261109093518.xlsx"
+          ]
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv",
+          "anchor": "chinese_xlsx/chinese_csv",
+          "fileCount": 7,
+          "bytes": 2822408,
+          "confidence": "medium",
+          "basis": [
+            "昇腾相关特征词"
+          ],
+          "samples": [
+            "chinese_xlsx/chinese_csv/API比对.csv",
+            "chinese_xlsx/chinese_csv/内存明细比对.csv",
+            "chinese_xlsx/chinese_csv/内存统计比对.csv",
+            "chinese_xlsx/chinese_csv/总体性能比对.csv",
+            "chinese_xlsx/chinese_csv/算子明细比对.csv",
+            "chinese_xlsx/chinese_csv/算子统计比对.csv"
+          ]
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+          "anchor": "",
+          "fileCount": 5,
+          "bytes": 41728,
+          "confidence": "medium",
+          "basis": [
+            "昇腾相关特征词",
+            "文件名匹配 ^dmesg|^messages$|^syslog|plog|slog|npu-smi|\\.lo"
+          ],
+          "samples": [
+            "compare_summary_CN.md",
+            "family_compare.json",
+            "family_compare.py",
+            "gpu_family.log",
+            "run.log"
+          ]
+        }
+      ],
+      "digest": "7729ab2cbaa6b5801643fae51fc7bf68a3d53297db4c79a9daf4de8e199dc12d"
+    },
+    {
+      "path": "D:\\harness\\work\\pkg_win",
+      "kind": "dir",
+      "exists": true,
+      "bytes": 1040673860,
+      "fileCount": 982,
+      "timeRange": {
+        "from": "2026-11-23T11:35:03.867Z",
+        "to": "2026-11-23T16:53:16.000Z"
+      },
+      "datasets": [
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win",
+          "anchor": "",
+          "fileCount": 7,
+          "bytes": 792556203,
+          "confidence": "high",
+          "basis": [
+            "文件名匹配 ^collection_manifest\\.json$|^cpuinfo(\\.txt)?$|^i"
+          ],
+          "samples": [
+            "collection_manifest.json",
+            "cpufreq.txt",
+            "cpuinfo.txt",
+            "interrupts.txt",
+            "loadavg.txt",
+            "meminfo.txt"
+          ]
+        },
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\host",
+          "anchor": "hostbound/environment/host",
+          "fileCount": 1,
+          "bytes": 2,
+          "confidence": "high",
+          "basis": [
+            "文件名匹配 ^collection_manifest\\.json$|^cpuinfo(\\.txt)?$|^i"
+          ],
+          "samples": [
+            "hostbound/environment/host/numa_balancing.txt"
+          ]
+        },
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound",
+          "anchor": "hostbound",
+          "fileCount": 317,
+          "bytes": 247164213,
+          "confidence": "medium",
+          "basis": [
+            "目录名匹配 ^hostbound$|^ftrace|cpu_trace|^trace"
+          ],
+          "samples": [
+            "hostbound/.frequency_poll.json",
+            "hostbound/.read_error",
+            "hostbound/.resource_poll.json",
+            "hostbound/.snapshot_count",
+            "hostbound/capabilities.tsv",
+            "hostbound/collection_cpus.txt"
+          ]
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment",
+          "anchor": "hostbound/environment",
+          "fileCount": 18,
+          "bytes": 327675,
+          "confidence": "medium",
+          "basis": [
+            "昇腾相关特征词"
+          ],
+          "samples": [
+            "hostbound/environment/ascend_dump_log.txt",
+            "hostbound/environment/pid_828213.json",
+            "hostbound/environment/pid_829649.json",
+            "hostbound/environment/pid_829650.json",
+            "hostbound/environment/pid_829651.json",
+            "hostbound/environment/pid_829652.json"
+          ]
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound",
+          "anchor": "hostbound",
+          "fileCount": 5,
+          "bytes": 255942,
+          "confidence": "medium",
+          "basis": [
+            "昇腾相关特征词"
+          ],
+          "samples": [
+            "hostbound/npu_smi_info.txt",
+            "hostbound/npu_smi_info_start.txt",
+            "hostbound/npu_smi_map.txt",
+            "hostbound/pid_828213_numa_maps_end.txt",
+            "hostbound/pid_828213_numa_maps_start.txt"
+          ]
+        },
+        {
+          "kind": "host-snapshot",
+          "label": "Host 快照/Trace",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\trace_stats",
+          "anchor": "hostbound/trace_stats",
+          "fileCount": 640,
+          "bytes": 93297,
+          "confidence": "medium",
+          "basis": [
+            "目录名匹配 ^hostbound$|^ftrace|cpu_trace|^trace"
+          ],
+          "samples": [
+            "hostbound/trace_stats/cpu0.txt",
+            "hostbound/trace_stats/cpu1.txt",
+            "hostbound/trace_stats/cpu10.txt",
+            "hostbound/trace_stats/cpu100.txt",
+            "hostbound/trace_stats/cpu101.txt",
+            "hostbound/trace_stats/cpu102.txt"
+          ]
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\ascend",
+          "anchor": "hostbound/environment/ascend",
+          "fileCount": 5,
+          "bytes": 1213,
+          "confidence": "medium",
+          "basis": [
+            "昇腾相关特征词"
+          ],
+          "samples": [
+            "hostbound/environment/ascend/compiler.txt",
+            "hostbound/environment/ascend/driver.txt",
+            "hostbound/environment/ascend/opp.txt",
+            "hostbound/environment/ascend/runtime.txt",
+            "hostbound/environment/ascend/toolkit.txt"
+          ]
+        },
+        {
+          "kind": "device-log",
+          "label": "设备/系统/框架日志",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\host",
+          "anchor": "hostbound/environment/host",
+          "fileCount": 7,
+          "bytes": 243,
+          "confidence": "medium",
+          "basis": [
+            "目录名匹配 ^plog$|^slog$|^host$|^device$|^framework$|^drive"
+          ],
+          "samples": [
+            "hostbound/environment/host/clocksource.txt",
+            "hostbound/environment/host/kernel.txt",
+            "hostbound/environment/host/numa_balancing.txt",
+            "hostbound/environment/host/os_release.txt",
+            "hostbound/environment/host/overcommit_memory.txt",
+            "hostbound/environment/host/swappiness.txt"
+          ]
+        },
+        {
+          "kind": "comm-test",
+          "label": "通信/网络测试结果",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\ascend",
+          "anchor": "hostbound/environment/ascend",
+          "fileCount": 1,
+          "bytes": 197,
+          "confidence": "medium",
+          "basis": [
+            "文件名匹配 hccl|nettest|bandwidth"
+          ],
+          "samples": [
+            "hostbound/environment/ascend/hccl.txt"
+          ]
+        },
+        {
+          "kind": "table",
+          "label": "表格数据",
+          "path": "D:\\harness\\work\\pkg_win\\hostbound",
+          "anchor": "hostbound",
+          "fileCount": 1,
+          "bytes": 612,
+          "confidence": "low",
+          "basis": [
+            "文件名匹配 \\.xlsx$|\\.xls$|\\.csv$|\\.tsv$"
+          ],
+          "samples": [
+            "hostbound/capabilities.tsv"
+          ]
+        }
+      ],
+      "digest": "86f9be4ccd9717812b0b5bfcd5c80e28f8f91a7cc69ce65472790e331978262f"
+    },
+    {
+      "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20；NPU",
+      "kind": "missing",
+      "exists": false,
+      "bytes": 0,
+      "fileCount": 0,
+      "timeRange": null,
+      "datasets": [],
+      "digest": null
+    }
+  ],
+  "userFacts": [
+    {
+      "id": "F001",
+      "text": "同一模型的 NPU 训练比 GPU 慢",
+      "at": "2026-12-18T04:23:39.746Z",
+      "source": "user_statement",
+      "verified": false
+    }
+  ],
+  "exclusions": [],
+  "rounds": [
+    {
+      "n": 1,
+      "startedAt": "2026-12-18T04:23:39.756Z",
+      "route": {
+        "intent": "定位该模型在 NPU 上训练相对 H20 GPU 更慢的主要性能瓶颈，并给出可验证的根因。",
+        "scenario": "训练",
+        "domain": "昇腾 NPU/GPU 异构性能、算子与 Host 瓶颈诊断",
+        "available_data": [
+          {
+            "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+            "kind": "compare-result",
+            "note": "已有 GPU/NPU 比对产物，包含总体性能、算子、API、内存等 xlsx/csv/json/html；目录名表明范围可能是 rank0 对 H20。"
+          },
+          {
+            "path": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子明细比对.csv",
+            "kind": "compare-result",
+            "note": "约 1.9 MB 的算子明细，可用于定位时长差、调用次数差和未匹配算子。"
+          },
+          {
+            "path": "D:\\harness\\work\\pkg_win",
+            "kind": "host-snapshot",
+            "note": "约 992.5 MB 的 NPU Host 采集包，包含 hostbound、trace_stats、CPU 频率与拓扑、中断、NUMA、进程映射及 NPU SMI 等信息。"
+          },
+          {
+            "path": "D:\\harness\\work\\pkg_win\\hostbound\\environment",
+            "kind": "env-info",
+            "note": "包含进程环境、Ascend 相关日志和运行上下文，可辅助核对 PID、Rank、线程及软件环境。"
+          }
+        ],
+        "candidate_skills": [
+          {
+            "name": "prof-compare",
+            "fit": "high",
+            "reason": "用户明确提供 GPU/NPU 算子比对结果，且目录中已有 compare xlsx、算子/API/内存 CSV 和分析 JSON，正符合该 Skill 对已有比对产物的分析能力。"
+          },
+          {
+            "name": "cpu-host-performance",
+            "fit": "high",
+            "reason": "NPU Host 包中实际包含 ftrace/trace_stats、cpufreq、cpuinfo、interrupts、NUMA、NPU 映射和 PID 信息，可直接验证 Host/CPU 是否拖慢训练。"
+          },
+          {
+            "name": "ascend-dump-analyzer",
+            "fit": "medium",
+            "reason": "采集包中有部分 Ascend 环境信息，可用于版本或配置核对，但当前没有明确的 msprechecker dump、双环境漂移或版本不配套证据。"
+          },
+          {
+            "name": "cluster-analysis",
+            "fit": "low",
+            "reason": "当前主要是已生成的跨平台单 Rank 比对结果，没有明确的单份原始 NPU Prof 或 cluster_analysis_output。"
+          },
+          {
+            "name": "cluster-compare",
+            "fit": "low",
+            "reason": "现有数据是 rank0 NPU 对 H20 GPU 的算子级比对，不是两套昇腾集群或多卡集群输出。"
+          },
+          {
+            "name": "issue-analyzer",
+            "fit": "low",
+            "reason": "用户描述的是性能变慢，未提供训练中断、驱动报错或算子失败等故障现象。"
+          },
+          {
+            "name": "ibmc-analyzer",
+            "fit": "low",
+            "reason": "未提供 dump_info、iBMC 一键收集包或 BMC 带外日志。"
+          }
+        ],
+        "selected_skills": [
+          {
+            "name": "prof-compare",
+            "fit": "high",
+            "reason": "比对目录含 performance_comparison_result_20261109093518.xlsx、compare_chinese_result.xlsx、算子明细/API/内存 CSV及 compare_analysis_result.json，足以先量化 GPU/NPU 差异。",
+            "reasonProvided": true,
+            "objective": "解析现有比对产物，按端到端、Host API、Device kernel、算子、通信和内存维度分解 NPU 相对 H20 的耗时增量，定位贡献最大的算子或阶段，并识别未匹配、异名、拆核或形状/精度不一致造成的伪差异。",
+            "input_paths": [
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20",
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\performance_comparison_result_20261109093518.xlsx",
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\compare_analysis_result.json",
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\compare_summary_CN.md",
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\compare_chinese_result.xlsx",
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子明细比对.csv",
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\API比对.csv",
+              "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\总体性能比对.csv"
+            ],
+            "depends_on": [],
+            "hypotheses": [
+              "NPU 端到端增量主要由少数耗时占比高或调用次数异常的 Device kernel/算子造成。",
+              "Host API、算子下发、同步等待或 Host/Device overlap 不佳造成 NPU 空闲。",
+              "DeepEP/HCCL 通信、内存拷贝、类型转换或布局变换是主要额外耗时来源。",
+              "部分差异来自异名算子、拆核、未匹配算子或两侧 step、shape、精度不完全一致，而非真实硬件性能差异。"
+            ],
+            "agent_name": "GPU/NPU 算子比对 Agent"
+          },
+          {
+            "name": "cpu-host-performance",
+            "fit": "high",
+            "reason": "pkg_win 含约 317 个 hostbound 文件、640 个 trace_stats 文件，以及 cpufreq、cpuinfo、interrupts、NUMA、NPU SMI 和 PID 映射，直接覆盖 Host 性能诊断所需证据。",
+            "reasonProvided": true,
+            "objective": "判断 NPU 训练是否受到 CPU 频率、调度等待、NUMA/亲和性、IRQ、Python GIL、DataLoader、ACL/HCCL 线程或 Host/Device overlap 影响，并量化可归因于业务 Rank 的等待、抢占和跨 NUMA 开销。",
+            "input_paths": [
+              "D:\\harness\\work\\pkg_win",
+              "D:\\harness\\work\\pkg_win\\collection_manifest.json",
+              "D:\\harness\\work\\pkg_win\\hostbound",
+              "D:\\harness\\work\\pkg_win\\hostbound\\environment",
+              "D:\\harness\\work\\pkg_win\\hostbound\\trace_stats",
+              "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_info.txt",
+              "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_map.txt"
+            ],
+            "depends_on": [],
+            "hypotheses": [
+              "NPU 所在 Host 未运行在预期高性能频率，或存在降频、离线 CPU 和功耗策略限制。",
+              "训练 Rank、ACL/HCCL 或 DataLoader 线程的 CPU affinity/NUMA 放置不合理，导致跨 NUMA 或调度等待。",
+              "IRQ、跨进程抢占、Python GIL 或数据加载线程造成 Host 侧停顿和算子下发延迟。",
+              "Host/Device overlap 不充分或 HCCL 等待线程占用关键 CPU，导致设备侧出现空闲窗口。",
+              "Host 采集与算子比对并非同一次训练窗口，当前 Host 现象不能直接解释已有比对结果。"
+            ],
+            "agent_name": "Host 性能分析 Agent"
+          }
+        ],
+        "selection_reason": [
+          "现有数据分别直接覆盖 Device/算子差异和 NPU Host 系统瓶颈，两个方向相互独立，适合并行分析。",
+          "prof-compare 明确支持 GPU/NPU 单卡 Prof 和已有 compare xlsx 的分析翻译，无需先选择集群工具。",
+          "cpu-host-performance 与 hostbound、ftrace、CPU/NUMA/IRQ、NPU 映射和训练 Host 拖慢场景高度匹配。",
+          "当前没有故障日志、BMC 数据、双集群数据或明确环境版本漂移证据，不应扩大选择范围。"
+        ],
+        "missing_required_data": [
+          {
+            "name": "与 GPU/NPU 比对同一次训练窗口的 NPU Host/Prof 时间映射",
+            "priority": "P1",
+            "reason": "自动识别的比对产物时间范围为 2026-11-09，而 Host 包为 2026-11-23；若无法证明是同一 run、step 和进程窗口，Host 证据只能作为旁证，不能直接归因于已有算子差异。",
+            "hypothesis": "Host 包中的调度、频率、NUMA 或 overlap 问题与比对结果中的 Host API/设备空闲具有同一运行窗口关联。",
+            "for_skill": "cpu-host-performance",
+            "data_kinds": [
+              "profiling",
+              "host-snapshot",
+              "env-info"
+            ],
+            "name_patterns": [
+              "(?i)^collection_manifest\\.json$",
+              "(?i)(^|[\\\\/])(hostbound|trace_stats)([\\\\/]|$)",
+              "(?i)(prof_data|trace_view|profiler|_ascend_pt)",
+              "(?i)(sched_switch|ftrace|irq|numa|affinity|cpufreq|cpuinfo)"
+            ],
+            "how_to_collect": "在同一 NPU 训练任务、相同模型配置和稳态 step 窗口同步采集原始 Prof 与 hostbound 数据，并保留 run ID、step 时间戳、PID/TID、Rank 和 NPU 映射；优先补充现有原始 Prof 与 collection_manifest 的关联信息。",
+            "alternatives": [
+              "提供现有原始 NPU Prof 的 step 时间戳及 Host 包 PID/Rank 映射",
+              "选取代表性稳态 step 做一次短时同步复采"
+            ]
+          },
+          {
+            "name": "H20 GPU 所在 Host 的同负载基线",
+            "priority": "P2",
+            "reason": "当前只有 NPU Host 包，缺少 GPU Host 的 CPU 频率、NUMA、IRQ 和线程亲和性基线，无法直接判断 NPU Host 是否相对 H20 更慢。",
+            "hypothesis": "NPU 侧的 Host 调度、频率或 NUMA 开销显著高于 H20，并构成跨平台性能差异的一部分。",
+            "for_skill": "cpu-host-performance",
+            "data_kinds": [
+              "host-snapshot",
+              "env-info"
+            ],
+            "name_patterns": [
+              "(?i)^collection_manifest\\.json$",
+              "(?i)(cpuinfo|cpufreq|interrupts|numa|affinity|sched_switch|ftrace)",
+              "(?i)(pid_.*|rank.*|thread.*|npu_smi.*|nvidia-smi.*)"
+            ],
+            "how_to_collect": "在 H20 对照机运行相同模型、配置和稳态 step，采集 CPU 拓扑与频率、进程线程亲和性、调度/IRQ、GPU 映射及环境版本。",
+            "alternatives": [
+              "GPU trace 中完整的 Host API 时间线及进程线程信息",
+              "已有 GPU 机器的等负载系统监控和 CPU/NUMA 快照"
+            ]
+          }
+        ],
+        "parallel_tasks": [
+          "prof-compare",
+          "cpu-host-performance"
+        ],
+        "dependent_tasks": [],
+        "excluded_skills": [
+          {
+            "name": "ascend-dump-analyzer",
+            "reason": "当前没有明确的标准 Ascend dump、双环境配置漂移或版本配套问题；Host 包本身已由 cpu-host-performance 直接覆盖。若后续发现 CANN/HDK/TorchNPU 版本异常，再补充该方向。"
+          },
+          {
+            "name": "cluster-analysis",
+            "reason": "当前没有明确的单份原始 NPU Prof 或 cluster_analysis_output，且已有跨平台比对产物应由 prof-compare 解析。"
+          },
+          {
+            "name": "cluster-compare",
+            "reason": "该 Skill 面向两套昇腾集群或多卡集群比对，并明确不用于 GPU/NPU 性能比对；当前目录名还表明可能是 rank0 单 Rank 比对。"
+          },
+          {
+            "name": "issue-analyzer",
+            "reason": "当前目标是性能瓶颈定位，没有训练失败、算子报错、驱动异常或服务中断证据。"
+          },
+          {
+            "name": "ibmc-analyzer",
+            "reason": "未提供 iBMC dump_info、BMC 日志或带外硬件健康数据。"
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "NPU 端到端变慢主要由少数 Device kernel 或算子的单次耗时、调用次数或 shape/精度差异放大造成。",
+            "verify_with": "检查总体性能比对、算子明细比对及 compare JSON，按绝对时长差、耗时比和调用次数贡献排序，并核对匹配状态。"
+          },
+          {
+            "text": "Host API、算子下发、CPU 调度或 Host/Device overlap 不佳造成 NPU 设备空闲。",
+            "verify_with": "关联 API/总体比对中的 Host 与 Device 时间，再检查 hostbound 中的 cpufreq、sched_switch、线程等待、affinity、NUMA 和 overlap 指标。"
+          },
+          {
+            "text": "DeepEP/HCCL 通信、同步、内存拷贝或布局/类型转换是主要额外开销。",
+            "verify_with": "检查通信、API、内存及算子明细中的对应记录，并结合 Host trace 中的 HCCL/ACL 线程等待和跨 NUMA 行为。"
+          },
+          {
+            "text": "部分表观差异可能来自异名、拆核、未匹配算子或两侧 step、shape、精度及软件栈不一致。",
+            "verify_with": "核对 compare 元数据、算子匹配结果、step/shape/精度字段以及两侧环境信息。"
+          },
+          {
+            "text": "现有 Host 包可能不是产生 GPU/NPU 比对结果的同一次训练窗口。",
+            "verify_with": "核对 collection_manifest、Prof 时间戳、run ID、step、PID/Rank 和 NPU 映射；无法关联时需同步复采。"
+          }
+        ],
+        "next_action": "dispatch",
+        "notes": "两项专项分析应并行执行。prof-compare 应优先消费现有 xlsx/csv/json/html，避免在未发现原始 Prof 时重复执行重型比对。Host 包与比对产物的自动识别时间相差约两周，必须先核对运行窗口；在无法关联前，Host 结论只能作为候选根因。目录名表明当前比对可能仅覆盖 rank0，因此本轮结论首先代表该 Rank/单卡差异，不能直接推广为全集群结论；只有后续证据指向通信或慢 Rank 时，再请求多 Rank cluster_analysis_output。自动识别中的独立 NPU 原始 Prof 路径不可用，但现有 compare-result 足以启动本轮分析。",
+        "round": 1,
+        "model": {
+          "provider": "huoshan",
+          "model": "MiniMax-M4",
+          "source": "session"
+        },
+        "llmAttempts": 1,
+        "recall": {
+          "names": [
+            "ascend-dump-analyzer",
+            "cluster-analysis",
+            "cluster-compare",
+            "cpu-host-performance",
+            "ibmc-analyzer",
+            "issue-analyzer",
+            "prof-compare"
+          ],
+          "recalled": 7,
+          "total": 7
+        },
+        "routedAt": "2026-12-18T04:26:35.555Z"
+      },
+      "tasks": [
+        "T01",
+        "T02"
+      ],
+      "reused": [],
+      "review": {
+        "next": {
+          "action": "ask_user",
+          "reason": "当前首先需要解决用户慢场景与现有比对方向相反的矛盾，并确认 Host 包无关（E001、E013）。在运行配置和实际慢 step 未对齐前，继续派发算子或 Host 分析会重复分析错误负载；应先取得运行配置及该场景的原始 profiling，之后再决定是否重跑 prof-compare 和 cpu-host-performance。",
+          "skills": []
+        },
+        "summary": "现有证据不足以解释用户所述“同一模型 NPU 训练比 GPU 慢”。现有比对样本反而显示 NPU 单 step E2E 为 4663.66 ms、H20 为 6773.08 ms，NPU 约为 0.689×（E001）；但算子与通信匹配覆盖极低、NPU dtype 缺失，不能据此做全局算子归因（E002、E004、E008）。Host 包来自另一套 host_stress_train 负载，且 trace 仅覆盖 1 秒并存在大量 overrun，不能用于解释该比对（E013、E020）。当前只能确认若干局部 NPU 劣化：_swiglu_bf16_backward_kernel、allreduce/reducescatter，以及 Host 侧 copy_/to/_to_copy 开销（E005、E006、E007）；它们与用户实际慢场景的关联尚未建立，因此目前没有可确认的全局根因。"
+      },
+      "outcome": "waiting_for_data",
+      "newEvidence": 26,
+      "endedAt": "2026-12-18T04:38:14.583Z"
+    }
+  ],
+  "skillsUsed": [
+    "prof-compare",
+    "cpu-host-performance"
+  ],
+  "subagents": [
+    {
+      "taskId": "T01",
+      "agentId": "f3b2e35e-139c-4b7e-a01c-09db4fb19256",
+      "agentName": "GPU/NPU 算子比对 Agent",
+      "skill": "prof-compare",
+      "status": "completed",
+      "objective": "解析现有比对产物，按端到端、Host API、Device kernel、算子、通信和内存维度分解 NPU 相对 H20 的耗时增量，定位贡献最大的算子或阶段，并识别未匹配、异名、拆核或形状/精度不一致造成的伪差异。",
+      "startedAt": "2026-12-18T04:26:36.355Z",
+      "endedAt": "2026-12-18T04:34:29.563Z",
+      "durationMs": 473208,
+      "tokens": {
+        "inputTokens": 112783,
+        "outputTokens": 45158,
+        "cacheReadTokens": 1198108,
+        "cacheWriteTokens": 0
+      },
+      "result": {
+        "task_id": "T01",
+        "agent_id": "f3b2e35e-139c-4b7e-a01c-09db4fb19256",
+        "agent_name": "GPU/NPU 算子比对 Agent",
+        "skill_name": "prof-compare",
+        "status": "completed",
+        "analysis_target": "解析 GPU(H20) vs NPU(Ascend) 已有 compare 产物，按端到端/Host API/Device kernel/算子/通信/内存维度分解耗时差异，定位最大贡献项并识别未匹配、异名、拆核、形状/精度不一致造成的伪差异。",
+        "input_files": [
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\总体性能比对.csv",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子统计比对.csv",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子明细比对.csv",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\API比对.csv",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\通信比对.csv",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\内存统计比对.csv",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\内存明细比对.csv",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\compare_analysis_result.json",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\compare_summary_CN.md",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\family_compare.json",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\family_compare.py",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\gpu_families_verify.json",
+          "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\performance_comparison_result_20261109093518.xlsx"
+        ],
+        "findings": [
+          "【方向性】该比对产物显示 NPU 单 step E2E 4663.66 ms vs H20 6773.08 ms，NPU 快 2109.42 ms（0.689×），与用户“NPU 更慢”的线索方向相反；差异几乎全部来自计算维度（−2235.58 ms），唯一劣化维度是 Free Time +166.08 ms（纯 Free +431.37 ms）。来源：总体性能比对.csv。",
+          "【最大单点真实劣化】_swiglu_bf16_backward_kernel 两侧同名同次数（96 vs 96），NPU 302.6 ms（3.152 ms/次）vs GPU 31.9 ms（0.332 ms/次），单次慢 9.49×，增量 +270.7 ms，占 NPU device 时间约 8.9%。来源：family_compare.json。",
+          "【通信】按集合通信类型重配后次数高度一致（allgather 62/62、allreduce 6/6、reducescatter 22/22），说明两侧并行结构相同；NPU allreduce 312.83 ms vs GPU 138.17 ms（2.26×，+174.7 ms）、reducescatter 18.15 vs 7.45 ms（2.44×）为真实劣化，batchsendrecv 268.25 vs 617.81 ms（0.43×）与 allgather 66.02 vs 86.03 ms 为 NPU 优势；NPU 另有 alltoallv 2 次 144.28 ms 在 GPU NCCL 列表中无对应 kernel。",
+          "【Host 侧】NPU aten::copy_ 2664 次 self 1513.47 ms（0.568 ms/次）vs GPU 2125 次 self 11.63 ms；aten::to/_to_copy 1198/1107 次 total 1522.28/1519.35 ms；aten::_local_scalar_dense 322 次 278.41 ms；Event::synchronize 11 次 133.37 ms。GPU 侧对应的是 cudaEventSynchronize 11 次 1620.04 ms + cudaGraphLaunch 3 次 1219.78 ms。",
+          "【Host/Device 归属错位】aten::copy_ 在 GPU 侧体现为 device 时间 281.07 ms（67 次），在 NPU 侧 device 仅 15.59 ms（20 次）却对应 1513.47 ms Host self —— 拷贝在 NPU 上落在 Host 侧，是 923 ms 设备空转的最可能来源（推断）。",
+          "【伪差异-未匹配】算子统计比对 160 行中仅 28 行两侧非零，覆盖 GPU 311.21 ms（占 GPU Computing 的 6.0%）与 NPU 87.34 ms（3.0%）；97.3% 的 NPU device 时间落在 base=0 的行；GPU 侧 2495.54 ms 集中在 15 个 Pipeline::dualpipev 标记行。因此“Top10 劣化算子/集中度 631%”无性能含义。",
+          "【伪差异-GPU 归属缺失】算子统计表 GPU 合计 2806.75 ms，仅为 GPU Computing 5166.53 ms 的 54.3%；其余主要在 CUDA Graph 重放内（cudaGraphLaunch 3 次 host self 1219.78 ms），无法按算子归属；NPU 侧该表合计 3213.4 ms 反而超出 Computing 2930.95 ms 达 282.5 ms（嵌套重复计或跨 stream 重叠）。",
+          "【伪差异-通信】通信比对 GPU 侧被聚合成单行 nccldevkernel（101 次 849.46 ms），NPU 侧为 5 个具名算子（合计 809.54 ms），100% 未匹配；工具输出的“nccldevkernel 849457us→0 极端改善”是假结论。",
+          "【伪差异-异名/拆核】优化器 NPU 为 Optimizer.step#Muon.step（2 次调用拆出 245 个 kernel）/MMQAdamW.step，GPU 为 _update_momentum_and_grad_kern(3099)+_update_params_kernel_graph(3099)+_cpu_adam_graph_kernel(67)；dispatch 在 GPU 记为 DeepEPDispatch.forward（host self 1300.34 ms），NPU 记为 _FusedDispatch（host self 259.36 ms）。",
+          "【伪差异-次数不一致】FA bwd GPU 28 次 vs NPU 48 次；_swiglu_bf16_kernel 240 vs 210；_update_momentum_and_grad_kern 3099 vs 171；batchsendrecv 11 vs 9。总量对比必须同时说明次数。",
+          "【伪差异-精度不可比】算子明细比对 NPU 侧“输入类型”8492/8492 行全为 N/A（GPU 侧仅 320 行为 N/A），精度一致性无法验证。",
+          "【伪差异-形状】明细 658 个匹配行中 300 行形状不同（如 aten::to GPU [[16384]] vs NPU 16256），但仅占 91.6 us / 10.7 us，可忽略；说明比对未开启 --use_input_shape，按名字配对。",
+          "【维度不可用】内存统计比对 160 行两侧分配内存/耗时全为 0；KernelCompare/KernelTypeCompare（仅 NPU vs NPU）与 ModuleCompare* 缺失，工作簿仅 7 个 Sheet。",
+          "【与既有结论冲突】compare_summary_CN.md 称 NPU 通信“传输仅 15 ms、98% 是等待”，但同一 compare 的 OverallMetrics 分组为 Wait 581.45 ms（71.8%）/ Transmit 228.09 ms（28.2%）；summary 的 GPU Attention 111.3 ms / GEMM 3246.5 ms 与 family_compare.json（Attention 0 / GEMM 3357.8 ms）不一致，111.3 ms 实为被归入 GEMM 族的 cutlass FlashAttnBwdSm90（28 次）。",
+          "【解析器问题】compare_analysis_result.json 的 operator_compare.total_rows=0，但 OperatorCompare 实际有 8952 数据行；memory zero note 误写为“NPU vs NPU 场景”。"
+        ],
+        "evidence": [
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\总体性能比对.csv",
+              "location": "L3、L17、L33-L36"
+            },
+            "summary": "NPU 单 step E2E 比 H20 快 2109.42 ms，唯一劣化维度是 Free Time +166.08 ms（纯 Free +431.37 ms）",
+            "excerpt": "Computing Time,5166.53,0.7628,99693,2930.946542,0.6285,9311,-2235.58,0.5673 / Uncovered Communication Time,849.458,0.1254,/,809.537527,0.1736,/,-39.92,0.953 / Free Time,757.09108,0.1118,/,923.172782,0.198,/ ,166.08,1.2194 / SDMA,265.286095,...,0,0,/,-265.29,0 / Free,491.804985,...,923.172782,...,431.37,1.8771 / E2E Time,6773.07908,1,/,4663.656851,1,/,-2109.42,0.6886",
+            "metric": {
+              "name": "E2E / Computing / Free 分解",
+              "value": "NPU−GPU = −2109.42 / −2235.58 / +166.08",
+              "unit": "ms"
+            },
+            "supports": [
+              "F1",
+              "H2"
+            ],
+            "refutes": [
+              "“该比对产物显示 NPU 比 H20 慢”"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子统计比对.csv",
+              "location": "全表 160 数据行；脚本 analyze_cmp.py 汇总"
+            },
+            "summary": "算子统计比对几乎全是未匹配项：97.3% 的 NPU device 时间落在 base=0 的行，GPU 侧 2495.54 ms 集中在 15 个 Pipeline::dualpipev 标记行",
+            "excerpt": "rows=160 sum_base_ms=2806.75 sum_comp_ms=3213.4 matched_rows=28 matched_base_ms=311.21 matched_comp_ms=87.34 npu_only_rows=57 npu_only_ms=3126.06 gpu_only_rows=15 gpu_only_ms=2495.54 both_zero_rows=60",
+            "metric": {
+              "name": "算子级匹配覆盖率",
+              "value": "匹配仅覆盖 GPU 6.0% / NPU 3.0%",
+              "unit": "ms"
+            },
+            "supports": [
+              "H4",
+              "PD-1",
+              "PD-2"
+            ],
+            "refutes": [
+              "“Top10 劣化算子集中度 631% 说明劣化集中在少数算子”"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子统计比对.csv",
+              "location": "L3-L12（Top10 全为 base=0）；L149-L162（GPU-only Pipeline 行）"
+            },
+            "summary": "所谓“劣化 Top10”全部是 GPU 侧计数为 0 的 NPU 独有算子，属新增项而非劣化",
+            "excerpt": "1,autograd::engine::evaluate_function: _FusedDispatchBackward,0,0,581.448058,48,581.45,INF / 2,..._MMQKernelsLinearCrossEntropyBackward,0,0,575.708914,8,575.71,INF / 3,Optimizer.step#Muon.step,0,0,374.553287,2,374.55,INF / 147,Pipeline::dualpipev(F)[step_1_and_2 fwd_stage=0 ...],129.710808,1,0,0,-129.71,0",
+            "supports": [
+              "PD-1",
+              "H4"
+            ],
+            "refutes": [
+              "“NPU 新增 _FusedDispatchBackward/Muon.step 等算子导致劣化”"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\通信比对.csv",
+              "location": "L3（GPU 唯一行）与 L4/L11/L17/L21/L28（NPU 五个父行）"
+            },
+            "summary": "通信比对 100% 未匹配，工具据此得出的“通信极端改善”是假结论",
+            "excerpt": "1,nccldevkernel,,101,849456.602,8410.46,327339.152,10.112,,,,0,,,,-849456.6,0 / 2,,,,0,,,,allgather,,62,66015.605,... / 15,,,,0,,,,batchsendrecv,,9,268254.717,... / 19,,,,0,,,,allreduce,,6,312831.224,... / 26,,,,0,,,,alltoallv,,2,144281.22,...",
+            "metric": {
+              "name": "通信比对匹配情况",
+              "value": "GPU 849456.6（1 行）vs NPU 809537.5（5 行）",
+              "unit": "us"
+            },
+            "supports": [
+              "PD-3",
+              "H4"
+            ],
+            "refutes": [
+              "“nccldevkernel 从 849457us 降至 0us，极端改善”"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\family_compare.json",
+              "location": "npu_top_by_family / gpu_top_by_family；由 analyze_extra.py 配对"
+            },
+            "summary": "同名同次数的自定义 kernel 对照中，_swiglu_bf16_backward_kernel 是 NPU 最大单点真实劣化（+270.7 ms）",
+            "excerpt": "_swiglu_bf16_backward_kernel NPU 96 calls 302.6 ms (3.152 ms/call) | GPU 96 calls 31.9 ms (0.332 ms/call) | per-call NPU/GPU=9.49；_k_rms_norm_forward_kernel 96/96 → 1.47；_swiglu_bf16_kernel NPU 210 vs GPU 240 → 1.49；_update_momentum_and_grad_kern NPU 171 vs GPU 3099 → 3.12",
+            "metric": {
+              "name": "同名自定义 kernel 单次耗时",
+              "value": "swiglu bwd 3.152 vs 0.332（9.49×）",
+              "unit": "ms/次"
+            },
+            "supports": [
+              "F2",
+              "H1"
+            ],
+            "refutes": [],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\gpu_families_verify.json",
+              "location": "top_by_family['集合通信(NCCL)'] 与 通信比对.csv 父行配对"
+            },
+            "summary": "按集合通信类型重配后，次数高度一致（62/62、6/6、22/22），allreduce 与 reducescatter 是 NPU 真实劣化项",
+            "excerpt": "allgather NPU 62/66.02 ms vs GPU 62/86.03 ms (0.77)；allreduce NPU 6/312.83 ms vs GPU 6/138.17 ms (2.26)；reducescatter NPU 22/18.15 ms vs GPU 22/7.45 ms (2.44)；batchsendrecv NPU 9/268.25 ms vs GPU SendRecv 11/617.81 ms (0.43)；alltoallv NPU 2/144.28 ms（GPU 无对应）",
+            "metric": {
+              "name": "集合通信逐类型对照",
+              "value": "allreduce +174.66 ms（2.26×）；reducescatter +10.70 ms",
+              "unit": "ms"
+            },
+            "supports": [
+              "F3",
+              "H3"
+            ],
+            "refutes": [
+              "“通信不是差异来源，两侧完全持平”"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\API比对.csv",
+              "location": "L7-L12（to/_to_copy/copy_）、L25-L28（item/_local_scalar_dense）、L145 等（sync 行）"
+            },
+            "summary": "NPU Host 侧拷贝/类型转换与标量同步是最大的 Host 开销，与 923 ms 设备空转方向一致",
+            "excerpt": "aten::copy_ b_total=62.34 b_self=11.63 b_calls=2125 | c_total=1518.57 c_self=1513.47 c_calls=2664；aten::to b 23.95/537 → c 1522.28/1198；aten::_to_copy b 23.39/454 → c 1519.35/1107；aten::_local_scalar_dense b_self=0.25/168 → c_self=278.41/322；Event::synchronize c_self=133.37/11；cudaEventSynchronize b_self=1620.04/11；cudaGraphLaunch b_self=1219.78/3",
+            "metric": {
+              "name": "Host API self 耗时",
+              "value": "NPU copy_ self 1513.47（2664 次）vs GPU 11.63（2125 次）",
+              "unit": "ms"
+            },
+            "supports": [
+              "F4",
+              "H2"
+            ],
+            "refutes": [],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子明细比对.csv",
+              "location": "全表 8952 数据行；comp dtype 统计 8492/8492 为 N/A"
+            },
+            "summary": "NPU 侧输入类型全为 N/A，精度一致性无法验证；明细行按名字配对，300/658 匹配行形状不同（但耗时可忽略）",
+            "excerpt": "1,aten::zero_,[[756678656]],['float'],\"void at::native::vectorized_elementwise_kernel...\",764.482,aten::zero_,756678656,N/A,\"aclnnInplaceZero_ZerosLikeAiCore_ZerosLike, 2662, AI_VECTOR_CORE, ...\",2194.223,1429.74,2.8702",
+            "supports": [
+              "PD-7",
+              "PD-8",
+              "H4"
+            ],
+            "refutes": [
+              "“可据此判断两侧精度一致”"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\gpu_families_verify.json",
+              "location": "families[] 与 top_by_family['稠密 GEMM']"
+            },
+            "summary": "GPU 侧 FA-bwd（cutlass FlashAttnBwdSm90，28 次 111.28 ms）被分类规则归入稠密 GEMM 族，导致 family_compare.json 的 GPU Attention=0",
+            "excerpt": "\"family\": \"Attention\", \"gpu_ms\": 0.0, \"gpu_calls\": 0, \"npu_ms\": 140.0；GPU 稠密 GEMM 族 3357772.142 us 内含 \"void cutlass::device_kernel<flash::enable_sm90_or_later<flash::FlashAttnBwdSm90...\" count 28, total_us 111283.56",
+            "metric": {
+              "name": "GPU FA-bwd 被归入 GEMM 族",
+              "value": "111283.56（28 次）",
+              "unit": "us"
+            },
+            "supports": [
+              "PD-5",
+              "PD-6"
+            ],
+            "refutes": [
+              "“GPU 侧没有 Attention 耗时”"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\总体性能比对.csv",
+              "location": "L18-L32（通信分组 Wait/Transmit）"
+            },
+            "summary": "本产物内通信等待占比为 71.8%，与既有 summary 的 98% 等待说法不一致",
+            "excerpt": "group_name_0b4cef... total=268.25 wait=268.25 transmit=0.00；group_name_984d4e... total=403.96 wait=215.64 transmit=188.32；group_name_89daef... total=40.65 wait=1.42 transmit=39.23；group_name_70d1755... total=96.64 wait=96.09 transmit=0.55；合计 wait=581.45 (71.8%) transmit=228.09 (28.2%)",
+            "metric": {
+              "name": "NPU 未掩盖通信 Wait/Transmit 构成",
+              "value": "Wait 581.45（71.8%）/ Transmit 228.09（28.2%）",
+              "unit": "ms"
+            },
+            "supports": [
+              "F6"
+            ],
+            "refutes": [
+              "compare_summary_CN.md “传输仅约 15 ms、98% 是 wait/sync”"
+            ],
+            "confidence": "medium"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\compare_analysis_result.json",
+              "location": "analysis_summary.available_sheets / operator_compare / memory_statistic"
+            },
+            "summary": "解析器漏读 OperatorCompare（实际 8952 行）、内存零值注释误判为 NPU vs NPU、Top10 集中度 631% 属未匹配产物",
+            "excerpt": "\"available_sheets\": [\"OverallMetrics\",\"OperatorCompareStatistic\",\"OperatorCompare\",\"CommunicationCompare\",\"MemoryCompareStatistic\",\"MemoryCompare\",\"ApiCompare\"]；\"operator_compare\": {\"total_rows\": 0, \"top_details\": []}；\"concentration\": 631.0；\"zero_memory_note\": \"…可能未开启 profile_memory 采集或为 NPU vs NPU 无内存差异场景\"",
+            "supports": [
+              "PD-1",
+              "PD-9",
+              "PD-10"
+            ],
+            "refutes": [
+              "“OperatorCompare 无数据”",
+              "“本次为 NPU vs NPU 场景”"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "confirmed_facts": [
+          "工作簿角色：Base = GPU H20（pytorch-1770109537-master-0 单进程 trace，step-5），Comparison = NPU（1109_4.6s_deepep 的 8 卡 rank_0，step 19）。",
+          "E2E：GPU 6773.08 ms，NPU 4663.66 ms，NPU−GPU = −2109.42 ms（0.689×）。",
+          "计算 5166.53→2930.95 ms（−2235.58）；未掩盖通信 849.46→809.54 ms（−39.92）；Free 757.09→923.17 ms（+166.08）。",
+          "Free 内部：GPU SDMA 265.29 ms→NPU 0；纯 Free 491.80→923.17 ms（+431.37，1.877×）。",
+          "两侧 E2E 均带 Not minimal profiling 标记。",
+          "算子统计比对 160 行中仅 28 行两侧非零，覆盖 GPU 311.21 ms（6.0%）/ NPU 87.34 ms（3.0%）；NPU-only 57 行 3126.06 ms；GPU-only 15 行 2495.54 ms。",
+          "算子明细比对 8952 数据行：匹配 658 行（260.9 ms / 78.0 ms），base-only 460 行（2545.8 ms），comp-only 7834 行（3135.4 ms）。",
+          "明细表 NPU 侧输入类型 8492/8492 行全为 N/A，精度无法比对。",
+          "明细匹配行中 300/658 行形状不同，但只占 91.6 us / 10.7 us；358 行形状一致（260.9 ms / 78.0 ms）。",
+          "内存统计比对 160 行两侧分配内存与分配耗时全为 0。",
+          "工作簿仅 7 个 Sheet，KernelCompare / KernelTypeCompare / ModuleCompare* 缺失。",
+          "通信比对 GPU 侧只有 1 行聚合项 nccldevkernel（101 次 849.46 ms），NPU 侧为 5 个具名算子（合计 809.54 ms）。",
+          "集合通信次数高度一致：allgather 62/62、allreduce 6/6、reducescatter 22/22。",
+          "Host API：调用次数 GPU 96,994 / NPU 93,259；self 合计 GPU 6694.6 ms / NPU 4145.8 ms。",
+          "NPU aten::copy_ 2664 次 self 1513.47 ms，而其 device 耗时仅 15.59 ms（20 次）；GPU 同名 device 281.07 ms（67 次）。",
+          "GPU host 阻塞：cudaEventSynchronize 11 次 1620.04 ms + cudaGraphLaunch 3 次 1219.78 ms。",
+          "NPU 侧 Event::synchronize 11 次 133.37 ms、aten::_local_scalar_dense 322 次 278.41 ms。",
+          "_swiglu_bf16_backward_kernel 两侧均 96 次：NPU 302.6 ms（3.152 ms/次）vs GPU 31.9 ms（0.332 ms/次）。",
+          "NPU 算子统计表合计 3213.4 ms 大于 Computing 2930.95 ms（+282.5 ms）。",
+          "OverallMetrics 通信分组 Wait 581.45 ms（71.8%）/ Transmit 228.09 ms（28.2%），合计 809.54 ms。"
+        ],
+        "hypotheses": [
+          {
+            "text": "_swiglu_bf16_backward_kernel 单次 9.49× 慢（3.152 vs 0.332 ms，96 次同次数）源于输入非连续/未融合/精度回退，而非形状差异（两侧 token 规模接近）。",
+            "needs": "NPU 原始 kernel_details.csv / profiler DB 中该 kernel 的输入输出 shape、dtype、是否连续；或 NPU 侧 _SwigluAndGroupGemmBackward 的调用栈"
+          },
+          {
+            "text": "NPU 923 ms 设备空转（纯 Free 较 GPU +431 ms）主要由 Host 侧 aten::copy_/to/_to_copy（约 1.5 s Host self，device 仅 15.6 ms）与 .item() 标量同步（278 ms）造成的下发断流引起。",
+            "needs": "NPU trace_view.json / step_trace_time.csv 的 Free 区间明细；Host 采集包 pkg_win 的 CPU/线程证据；确认 copy_ 是否为 H2D/D2H 同步拷贝"
+          },
+          {
+            "text": "NPU allreduce 6 次 312.83 ms（GPU 138.17 ms）主要是等待而非传输，反映 rank 间负载不均或同步点位置，而非带宽瓶颈。",
+            "needs": "各 rank 的 allreduce 完成时间戳与前后算子对齐；HCCL 通信等待分解"
+          },
+          {
+            "text": "用户所述“NPU 更慢”对应的是与本比对不同的配置或 step（例如不同序列长度/并行切分/多 step 累积），本单 step 产物无法覆盖该场景。",
+            "needs": "用户确认两侧模型/batch/序列长度/TP-EP 切分/step 类型；或提供同配置下的双侧原始 Prof"
+          }
+        ],
+        "excluded_causes": [
+          "“NPU 端到端比 H20 慢”不能由本比对产物支持：产物中 NPU E2E 4663.66 ms < GPU 6773.08 ms（file）。若用户场景确实更慢，需另找证据。",
+          "“算子级 Top10 劣化（_FusedDispatchBackward 581 ms、_MMQKernelsLinearCrossEntropyBackward 576 ms、Muon.step 375 ms）导致 NPU 变慢”被排除为伪差异：这些行 GPU 侧计数为 0，属未匹配新增项（file+tool）。",
+          "“通信极端改善（nccldevkernel 849457us→0）”被排除：GPU 侧被聚合成单行、NPU 侧按算子名分行，100% 未匹配（file）。",
+          "“内存无差异”被排除为结论：两侧分配内存与分配耗时全为 0，未采集（file）。",
+          "“GPU 侧没有 Attention 耗时”被排除：GPU FA-bwd（cutlass FlashAttnBwdSm90，28 次 111.28 ms）被分类规则归入稠密 GEMM 族（file）。"
+        ],
+        "missing_data": [
+          {
+            "name": "两侧原始 Prof（NPU *_ascend_pt 目录 + GPU *.pt.trace.json）",
+            "reason": "比对产物中 GPU device 时间仅 54.3% 归属到算子、NPU 算子表存在 282.5 ms 重复，且无 KernelCompare/单次执行明细；要确认 swiglu bwd 9.49× 是否为形状/精度差异，必须看原始 kernel 明细与张量签名。",
+            "hypothesis": "H4（异名/拆核/未匹配）与 H1（swiglu bwd 真实劣化）",
+            "dataKinds": [
+              "profiling",
+              "gpu-trace"
+            ],
+            "namePatterns": [
+              "*_ascend_pt",
+              "*.pt.trace.json",
+              "ascend_pytorch_profiler_*.db"
+            ],
+            "howToCollect": "在 NPU 训练机（Ascend，容器内）用 msprof 采集单 step，产物目录需含 ASCEND_PROFILER_OUTPUT/（DB 或 Text）与 trace_view.json；在 H20 机器用 torch.profiler 导出 *.pt.trace.json（单 step，建议 with_stack）。把两侧目录放到可访问路径后重跑 prof-compare（--use_input_shape、--host-kernel）。",
+            "alternatives": [
+              "已有的 performance_comparison_result_20261109093518.xlsx（但缺 kernel 级与单次明细）"
+            ]
+          },
+          {
+            "name": "NPU 侧算子输入 dtype 与 shape 明细",
+            "reason": "算子明细比对中 NPU 侧输入类型 8492/8492 行全为 N/A，无法验证两侧精度是否一致（bf16/fp32 混用会显著改变 Cast 与 Vector 耗时）。",
+            "hypothesis": "H4 的精度分支",
+            "dataKinds": [
+              "profiling"
+            ],
+            "namePatterns": [
+              "kernel_details.csv",
+              "operator_details.csv",
+              "ascend_pytorch_profiler_*.db"
+            ],
+            "howToCollect": "NPU 侧 ASCEND_PROFILER_OUTPUT/kernel_details.csv 或 ascend_pytorch_profiler_0.db（含 TASK/张量信息）；GPU 侧 trace 中的 input_shapes/input_types 字段。",
+            "alternatives": [
+              "op_statistic.csv 的 OP Type + Count（无 shape/dtype）"
+            ]
+          },
+          {
+            "name": "NPU Free Time 923 ms 的时间轴构成",
+            "reason": "需要确认 923 ms 纯 Free 是否与 aten::copy_/to/_to_copy（1513 ms Host self）及 _local_scalar_dense/Event::synchronize 在时间轴上重合，才能把相关性升级为因果。",
+            "hypothesis": "H2（Host 下发断流导致 NPU 空闲）",
+            "dataKinds": [
+              "profiling",
+              "host-snapshot"
+            ],
+            "namePatterns": [
+              "trace_view.json",
+              "step_trace_time.csv"
+            ],
+            "howToCollect": "NPU 侧 ASCEND_PROFILER_OUTPUT/trace_view.json 与 step_trace_time.csv；配合 Host 采集包 D:\\harness\\work\\pkg_win（由 Host 侧子 Agent 分析）。",
+            "alternatives": [
+              "step_trace_time.csv（仅总量）"
+            ]
+          },
+          {
+            "name": "两侧运行配置对齐信息（模型/batch/序列长度/TP-EP 切分/world size/step 类型）",
+            "reason": "本产物显示 NPU 更快，与用户线索相反；必须先确认是否同一工作量，否则“快 31%”与“慢”的结论都不可用。",
+            "hypothesis": "用户所述“NPU 更慢”与本比对不是同一场景",
+            "dataKinds": [
+              "env-info"
+            ],
+            "namePatterns": [],
+            "howToCollect": "由用户或主控确认：两侧模型配置、global batch、seq len、TP/EP/PP 切分、world size、采集 step 类型（是否含 optimizer step）。",
+            "alternatives": [
+              "本次 GPU trace 中的 GEMM shape（a[16384x1024]、grouped_gemm a[162944x1024] num_groups 128）可作为间接证据"
+            ]
+          },
+          {
+            "name": "内存维度数据",
+            "reason": "内存统计/明细两侧全为 0，无法判断是否存在显存/内存分配差异导致的额外拷贝或重分配。",
+            "hypothesis": "无（维度缺失）",
+            "dataKinds": [
+              "profiling"
+            ],
+            "namePatterns": [
+              "operator_memory.csv",
+              "memory_details.csv"
+            ],
+            "howToCollect": "两侧重新采集时开启 memory 采集（NPU: profiler 开启 memory；GPU: profile_memory=True），再跑 compare 的 --enable_memory_compare。",
+            "alternatives": [
+              "无"
+            ]
+          }
+        ],
+        "recommended_next_skills": [
+          {
+            "name": "prof-compare",
+            "reason": "现有 xlsx 缺 KernelCompare/ModuleCompare，GPU device 时间仅 54.3% 归属，NPU dtype 全缺失，必须回到原始 Prof 才能做 kernel 级与张量级核对",
+            "objective": "用两侧原始 Prof 重跑综合比对，开启 --use_input_shape 与 --host-kernel，获取 Device kernel Top15、单次执行明细与跨平台框架归属"
+          },
+          {
+            "name": "cpu-host-performance",
+            "reason": "NPU 纯 Free 923 ms（较 GPU +431 ms）且 aten::copy_ Host self 1513 ms 而 device 仅 15.6 ms，需 Host 侧证据确认因果",
+            "objective": "分析 NPU Host 侧拷贝/同步造成的下发断流与设备空转（对应 D:\\harness\\work\\pkg_win）"
+          },
+          {
+            "name": "cluster-analysis",
+            "reason": "需要 step_trace_time/trace_view 的时间轴与通信等待分解，才能把 Host/Device overlap 与通信等待的推断升级为证据",
+            "objective": "对 NPU rank_0 原始 Prof 做单卡深度分析，拆解 923 ms Free Time 与 allreduce 312.8 ms 等待"
+          }
+        ],
+        "recommended_actions": [
+          "【需用户确认】先澄清“NPU 更慢”对应的运行配置是否与本比对一致（模型/batch/序列长度/TP-EP 切分/world size/step 类型）。若一致，则本产物不支持“NPU 慢”，应把结论改为“NPU 单 step 快 31%，但存在 4 类局部劣化”。",
+          "【需用户授权，重新采集】提供两侧原始 Prof（NPU *_ascend_pt + GPU *.pt.trace.json）的可访问路径，重跑 prof-compare 并开启 --use_input_shape 与 --host-kernel，以获得 kernel 级与单次执行明细（含张量 shape/dtype 与 AIC/AIV 计数器）。",
+          "P1 排查 _swiglu_bf16_backward_kernel（96 次、3.152 ms/次、比 GPU 慢 9.49×、占 NPU device 8.9%）：核对输入是否连续、是否可与 _SwigluAndGroupGemmBackward 融合、dtype 是否为 bf16。",
+          "P1 排查 NPU Host 侧 aten::copy_/aten::to/_to_copy（1513 ms self，device 仅 15.6 ms）：确认是否为 H2D/D2H 同步拷贝或隐式 dtype 转换，评估异步化/消除后对 923 ms 设备空转的收益。",
+          "P2 消除标量同步：aten::_local_scalar_dense 322 次 278.41 ms + Event::synchronize 11 次 133.37 ms，改为异步或按 step 聚合。",
+          "P2 通信：allreduce 6 次 312.83 ms（GPU 138.17 ms）与 reducescatter 22 次 18.15 ms（GPU 7.45 ms）先查等待/负载不均与同步点位置，不要先动带宽或算法。",
+          "P3 口径修正：不要采信 compare_analysis_result.json 的“Top10 劣化算子/集中度 631%”“nccldevkernel 极端改善”“内存无差异”，以及 compare_summary_CN.md 的“通信 98% 是等待”“GPU Attention 111.3 ms”；统一改用本报告的算子族 + 同名 kernel 单次对照口径。"
+        ],
+        "confidence": "medium",
+        "limitations": [
+          "只使用比对产物目录；NPU 原始 op_statistic.csv / communication.json / step_trace_time.csv 位于微信本地路径，不在可访问范围，未能核对。",
+          "未使用 Host 采集包 D:\\harness\\work\\pkg_win（属其他子 Agent 范围）。",
+          "无 kernel 级（KernelCompare）与模块级（ModuleCompare）数据；无内存数据；NPU 侧 dtype 全缺失，精度一致性无法验证。",
+          "GPU 侧 device 时间 45.7% 未归属到算子，NPU 侧算子表存在 282.5 ms 重复/重叠，两侧“算子总账”都不能直接相加。",
+          "两侧 E2E 均带 Not minimal profiling，GPU 侧含 2839.8 ms host 阻塞（cudaEventSynchronize + cudaGraphLaunch），绝对值不可直接引用。",
+          "GPU 为 master-0 单进程 trace、NPU 为 8 卡 rank_0；step 不同（GPU step-5 / NPU step-19）；文件名提示 GPU 为 256k-16k 配置，工作量是否完全一致未能验证。",
+          "本任务的“真实差异 vs 伪差异”判定中，H2 的因果链（copy_ → 设备空转）为推断，未经 trace 时间轴验证。"
+        ],
+        "output_files": [
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T01\\result.md",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T01\\t01_analysis.json",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T01\\analyze_cmp.py",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T01\\analyze_extra.py",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T01\\shape_check.py"
+        ],
+        "duration_ms": 473208,
+        "evidenceIds": [
+          "E001",
+          "E002",
+          "E003",
+          "E004",
+          "E005",
+          "E006",
+          "E007",
+          "E008",
+          "E009",
+          "E010",
+          "E011"
+        ]
+      },
+      "error": null
+    },
+    {
+      "taskId": "T02",
+      "agentId": "1b58f6f6-e123-4442-94e1-8741bdd338f1",
+      "agentName": "Host 性能分析 Agent",
+      "skill": "cpu-host-performance",
+      "status": "partial",
+      "objective": "判断 NPU 训练是否受到 CPU 频率、调度等待、NUMA/亲和性、IRQ、Python GIL、DataLoader、ACL/HCCL 线程或 Host/Device overlap 影响，并量化可归因于业务 Rank 的等待、抢占和跨 NUMA 开销。",
+      "startedAt": "2026-12-18T04:26:36.332Z",
+      "endedAt": "2026-12-18T04:35:00.784Z",
+      "durationMs": 504452,
+      "tokens": {
+        "inputTokens": 163518,
+        "outputTokens": 62095,
+        "cacheReadTokens": 2578944,
+        "cacheWriteTokens": 0
+      },
+      "result": {
+        "task_id": "T02",
+        "agent_id": "1b58f6f6-e123-4442-94e1-8741bdd338f1",
+        "agent_name": "Host 性能分析 Agent",
+        "skill_name": "cpu-host-performance",
+        "status": "partial",
+        "analysis_target": "判断 NPU 训练是否受 CPU 频率/调度等待/NUMA 亲和/IRQ/GIL/DataLoader/ACL-HCCL 线程/Host-Device overlap 影响，并量化可归因于业务 Rank 的等待、抢占与跨 NUMA 开销",
+        "input_files": [
+          "D:\\harness\\work\\pkg_win\\metadata.txt",
+          "D:\\harness\\work\\pkg_win\\system_info.txt",
+          "D:\\harness\\work\\pkg_win\\lscpu.txt",
+          "D:\\harness\\work\\pkg_win\\numa.txt",
+          "D:\\harness\\work\\pkg_win\\cpu_online.txt",
+          "D:\\harness\\work\\pkg_win\\cpufreq.txt",
+          "D:\\harness\\work\\pkg_win\\cpuinfo.txt",
+          "D:\\harness\\work\\pkg_win\\proc_stat.txt",
+          "D:\\harness\\work\\pkg_win\\interrupts.txt",
+          "D:\\harness\\work\\pkg_win\\softirqs.txt",
+          "D:\\harness\\work\\pkg_win\\schedstat.txt",
+          "D:\\harness\\work\\pkg_win\\vmstat.txt",
+          "D:\\harness\\work\\pkg_win\\meminfo.txt",
+          "D:\\harness\\work\\pkg_win\\loadavg.txt",
+          "D:\\harness\\work\\pkg_win\\trace.txt",
+          "D:\\harness\\work\\pkg_win\\trace_overrun.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\metadata.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\lscpu.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\capabilities.tsv",
+          "D:\\harness\\work\\pkg_win\\hostbound\\collection_manifest.json",
+          "D:\\harness\\work\\pkg_win\\hostbound\\collection_entries.jsonl",
+          "D:\\harness\\work\\pkg_win\\hostbound\\frequency_start.json",
+          "D:\\harness\\work\\pkg_win\\hostbound\\frequency_end.json",
+          "D:\\harness\\work\\pkg_win\\hostbound\\frequency_samples.jsonl",
+          "D:\\harness\\work\\pkg_win\\hostbound\\process_start.json",
+          "D:\\harness\\work\\pkg_win\\hostbound\\process_end.json",
+          "D:\\harness\\work\\pkg_win\\hostbound\\resource_start.json",
+          "D:\\harness\\work\\pkg_win\\hostbound\\stat_at_end.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\interrupts_at_end.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\softirqs_at_end.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\schedstat_at_end.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_info.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_info_start.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_map.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_topology.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\ps_end.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\trace_stats\\cpu0..cpu639.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_affinity_start.txt / _end.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_cmdline_start.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_cgroup_start.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_numa_maps_end.txt",
+          "D:\\harness\\work\\pkg_win\\hostbound\\environment\\msprechecker_dumped.json",
+          "D:\\harness\\work\\pkg_win\\hostbound\\environment\\host\\numa_balancing.txt / thp.txt / swappiness.txt / os_release.txt"
+        ],
+        "findings": [
+          "【H5 成立】Host 采集包的业务是 host_stress_train/train.py（torchrun 16 卡 DP16/PP1/TP1，16:33:10 启动，16:50:37 采集），与比对目录 cmp_deepep_rank0_vs_h20（DeepEP rank0 vs H20）不是同一模型/负载；本 Host 证据不能直接解释已有算子比对结果。",
+          "【H1 排除】320 个 cpufreq policy 全部 performance，scaling_max_freq=cpuinfo_max_freq=3,000,000 kHz；窗口内时间加权平均频率 min 2,997,273 / mean 2,999,335 / max 3,000,556 kHz，低于 90% 满频时间占比 >5% 的 policy 数为 0；640 CPU 全部在线。（固件/BMC 功耗策略未采集）",
+          "【H2 部分成立】16 个 rank 与 torchrun 全程 affinity 0-639、cpuset 0-639、mems 0-7，即完全没有绑核；但 trace 1 s 窗口内业务线程跨 NUMA 迁移仅 11 次，落在 16 个 NPU SQ 中断核上的运行时间仅 0.051 s（0.22%），未见跨 NUMA 抖动。NPU→CPU 硬件亲和未采集（A3 机型，npu_smi_map 无 CPU Affinity 列），无法判定「观测 NUMA → 亲和 NUMA」。",
+          "【内存页偏斜】16 个 rank 的 numa_maps 页分布：node2 39.4%、node5 15.3%、node1 11.6%、node6 8.9%、node0 7.2%、node3 6.7%、node7 6.1%、node4 4.6%，且 kernel.numa_balancing=0（autoNUMA 关闭）。按 Skill 规则只能作为潜在配置风险，页分布本身不能证明远端访存流量。",
+          "【H3 IRQ 已观测】16 条 sq_send_trigger_irq 各 100% 集中在单个 CPU，速率 13,955–17,178 次/秒（/proc/interrupts 差分，约 44.4 s 窗口，合计约 1130 万次）；trace 1 s 窗口内这些核硬中断占 28.6–37.3%，任务时间主要被 unbound kworker（kworker/u1280:x / u1289:x，最高 0.884 s/s）与 dev3_sq_task(cpu80)、dev7_sq_task(cpu426) 占据，业务线程几乎不出现在这些核上。",
+          "【IRQ 核 NUMA 分布不均（待验证）】16 个 SQ 中断核在 8 个 NUMA 节点上为 node0:1(18)、node1:3(80/95/156)、node2:1(200)、node3:3(251/291/292)、node4:1(365)、node5:5(411/416/426/430/449)、node6:2(540/550)、node7:0；均匀应为每节点 2 个。缺 IRQ→设备→NUMA 映射，暂不能定性。",
+          "【调度等待可忽略】业务线程唤醒→切换延迟 n=602,831，P50 2 µs / P90 3 µs / P99 5 µs / 均值 2.59 µs / 最大 238.8 ms，>1 ms 仅 3 次、>10 ms 仅 2 次；schedstat 全机 run_delay 合计 10.5 s vs rq_cpu_time 2309.9 s（等待占比 0.45%），单核最大 cpu330 等待 267 ms（3.87%）。",
+          "【抢占集中在 acl_thread】业务线程 1 s 内 R+ 被抢占 24,862 次，99.7% 发生在 acl_thread（14 个线程）；但这些线程本身切换频率极高（acl_thread 311,217 次/秒、平均时间片 21.6 µs；release_thread 251,740 次/秒、平均 6.4 µs），唤醒后 2–5 µs 即上核，属高频短任务而非排队饥饿。",
+          "【Host 资源无压力】/proc/stat 差分（约 44.4 s）：idle 91.22%、user 3.17%、system 4.40%、irq 1.12%、softirq 0.09%、iowait 0.00%、steal 0.00%；平均单核忙碌 8.80%，单核最高 69.71%（cpu292，irq+softirq 36.31%）；容器 cpu.cfs_quota_us=-1、nr_throttled=0、throttled_time=0，内存限额无限（已用 94.7 GB）。",
+          "【H4 无法确认】设备侧 npu-smi AICore% 起始 42/42/42/36/11/0/0/34…，结束 41/34/1/0/1/1/18/25/31/35/26/33/30/30/30/41（平均约 26–30%，NPU1/NPU2 共 4 个 die 仅 0–1%）；但包内无 msprof/CANN Device 时间线，无法建立 Device 空泡与 Host 等待的同窗对齐，按 Skill 规则只能表述为「Host 侧风险/疑似」。HCCL 线程（Hccl_HeartBeat 合计 0.062 s、32 个 hccl_watchdog_t 合计 0.001 s）未占用关键 CPU。",
+          "【DataLoader 不存在 / GIL 无数据】每个 rank 89 个线程为 Hccl_ThrdManage(36)/AOE_RTKB(16)/CaffeTaskThread(5)/python3(3)/hccl_watchdog_t(2)/acl_thread/release_thread/pt_autograd_N/RT_RECYCLE_N 等，无 DataLoader worker 进程或线程；包内无 gil_tracer 数据，GIL 无法评估。",
+          "【采集完整性严重不足】trace_overrun.txt=4,278,135；trace_stats 汇总 640 核 entries 67,104,077、overrun 4,278,135、dropped 0、34 核有丢失（最差 cpu18 overrun 472,913）；但导出的 trace.txt 仅 6,501,021 行、时间戳只覆盖 8810995.200–8810996.200（1.00 s，声明 10 s）、仅 434/640 CPU 有事件（206 核完全静默，而这些核在 trace_stats 中 entries 均 >0，如 cpu14 200,689）。导出仅约缓冲事件的 9.7%。",
+          "【快照窗口 ≠ trace 窗口】/proc/stat、/proc/interrupts、/proc/softirqs、schedstat 前后快照相隔约 44.4 s（31.6 s 采集准备 + 10 s trace），process_start/end 相隔 42.12 s，与 1 s 的 trace 导出窗口不可互换。",
+          "【采集缺项】numactl -H / numastat / numastat -p 全部 COMMAND_NOT_FOUND（41 项）；cpuidle sysfs UNSUPPORTED；/proc/pressure/{cpu,memory,io} UNAVAILABLE；pid 957293 已退出；atb/mindie 环境 UNSUPPORTED；无 /proc/irq/*/smp_affinity。"
+        ],
+        "evidence": [
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\msprechecker_dumped.json; D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_map.txt",
+              "location": "dump product_name 字段；npu_smi_map.txt 全表"
+            },
+            "summary": "确认机型为 Atlas 800T A3（8 NPU × 2 die = 16 颗 Ascend910），CPU 为 Kunpeng 920 7285Z；按 Skill 规则 A3 缺显式 CPU 亲和时硬件亲和保持未知",
+            "excerpt": "{\"product_name hits\": [\"Atlas 800T A3\", \"Kunpeng 920 7285Z\"]}；npu_smi_map.txt：NPU ID 0-7，每 NPU Chip 0/1 + Mcu，Phy-ID 0..15，Chip Name Ascend910",
+            "supports": [
+              "H2"
+            ],
+            "refutes": [],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\pid_828213_cmdline_start.txt; pid_829649..829664_cmdline_start.txt; ps_end.txt",
+              "location": "pid_828213_cmdline_start.txt 第1行；ps_end.txt 中 tee …/train_16c_dp16_pp1_tp1_163310.log"
+            },
+            "summary": "Host 采集的业务是 host_stress_train 训练脚本（16:33:10 启动），与比对目录 cmp_deepep_rank0_vs_h20（DeepEP rank0 vs H20）不是同一模型/负载",
+            "excerpt": "/usr/local/python3.12.16/bin/python3 /usr/local/python3.12.16/bin/torchrun --nproc_per_node=16 --master_port=29711 /home/hxl/host_stress_train/train.py --dp 16 --pp 1 --tp 1 --steps 2000",
+            "supports": [
+              "H5"
+            ],
+            "refutes": [
+              "「本 Host 现象可直接解释已有算子比对结果」"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\frequency_start.json; frequency_samples.jsonl",
+              "location": "policies[].scaling_governor / scaling_max_freq / cpuinfo_max_freq；frequency_samples.jsonl 3 个采样点"
+            },
+            "summary": "OS 层面已是 performance + 满频上限，窗口实测平均频率贴近 3.0 GHz，未见降频",
+            "excerpt": "{\"id\":\"policy0\",...,\"scaling_cur_freq\":2999845,\"cpuinfo_max_freq\":3000000,\"scaling_min_freq\":400000,\"scaling_max_freq\":3000000,\"scaling_governor\":\"performance\",\"errors\":{}}；320/320 policy 均为 performance / 3000000 kHz",
+            "metric": {
+              "name": "时间加权平均频率",
+              "value": "min 2997.3 / mean 2999.3 / max 3000.6；低频(>5% 时间低于 90% 满频) policy 数 = 0",
+              "unit": "MHz"
+            },
+            "supports": [
+              "排除 H1"
+            ],
+            "refutes": [
+              "H1 未运行在高性能频率/降频"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_affinity_start.txt / _end.txt; process_start.json",
+              "location": "pid_829649..829664 affinity 与 cgroup_cpu 段"
+            },
+            "summary": "全无绑核、cpuset 不受限、CPU 配额为 -1 且无 throttling 记录",
+            "excerpt": "pid 829649's current affinity list: 0-639（start/end 一致，16 个 rank + 828213 全部相同）；cgroup: cpuset.effective_cpus 0-639 / mems 0-7；cpu.cfs_quota_us -1，cpu.stat: nr_periods 0 nr_throttled 0 throttled_time 0",
+            "supports": [
+              "H2（无绑核属事实）",
+              "排除 CPU 配额限流"
+            ],
+            "refutes": [
+              "CPU 配额/限流导致停顿"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\proc_stat.txt + hostbound\\stat_at_end.txt",
+              "location": "cpu 汇总行与 640 个 cpuN 行差分"
+            },
+            "summary": "快照差分窗口约 44.4 s（含 31.6 s 采集准备 + 10 s trace），全机九成空闲，最忙核是 NPU SQ 中断核",
+            "excerpt": "aggregate_cpu_pct = {user 3.17, system 4.4, idle 91.22, iowait 0.0, irq 1.12, softirq 0.09, steal 0.0}；cpu_avg_busy 8.8%，cpu_max_busy 69.71%（cpu292，irq+softirq 36.31%）",
+            "metric": {
+              "name": "全机 CPU 利用率",
+              "value": "idle 91.22 / 平均忙碌 8.80 / 单核最高 69.71",
+              "unit": "%"
+            },
+            "supports": [
+              "排除「整机 CPU 饱和」"
+            ],
+            "refutes": [],
+            "confidence": "medium"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\interrupts.txt + hostbound\\interrupts_at_end.txt",
+              "location": "irq 5338/5082/4314/5594/4570/5850/6106/3802/4826/3546/3290/4058/2522/6362/2778/3034"
+            },
+            "summary": "每 die 的 sq_send_trigger_irq 被钉在单个 CPU 上，速率 1.4–1.7 万次/秒；16 个中断核在 NUMA 上分布为 node0:1/node1:3/node2:1/node3:3/node4:1/node5:5/node6:2/node7:0",
+            "excerpt": "\"irq 5338 ITS-MSI 72876113 Edge sq_send_trigger_irq delta 762716 (17178.3/s) cpus=[{cpu:365,node:4,share:100}]\"；16 条 sq_send_trigger_irq 合计约 1130 万次，另有 16 条 cq_update_irq 各约 11.6 千次",
+            "metric": {
+              "name": "NPU SQ 触发中断速率",
+              "value": "13955 – 17178（每条 100% 集中在 1 个 CPU）",
+              "unit": "次/秒/IRQ"
+            },
+            "supports": [
+              "H3（IRQ 集中）",
+              "H2（中断核 NUMA 分布不均，待验证）"
+            ],
+            "refutes": [],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\trace.txt",
+              "location": "trace_scan.json → irq_cpu_detail（16 个 SQ 中断核 + 16 个 CQ 核）"
+            },
+            "summary": "SQ 中断核上硬中断占 29–37%，任务时间主要是 unbound kworker（最高 0.884 s/s）与 dev3_sq_task/dev7_sq_task，业务线程几乎不出现",
+            "excerpt": "{\"cpu\":365,\"irq_s\":0.3665,\"idle_s\":0.5734,\"busy_task_s\":0.3809,\"top_tasks\":[{\"comm\":\"kworker/u1289:9\",\"pid\":833646,\"sec\":0.3809},{\"comm\":\"swapper/365\",\"sec\":0.3493}],\"irq_names\":[[\"sq_send_trigger_irq\",18694]]}",
+            "metric": {
+              "name": "中断核硬中断时间占比",
+              "value": "28.6 – 37.3（1 s 窗口内 0.2855–0.3733 s）",
+              "unit": "%"
+            },
+            "supports": [
+              "H3"
+            ],
+            "refutes": [],
+            "confidence": "medium"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\trace.txt",
+              "location": "trace_scan.json → rank_threads / wakeup_latency / rank_total_run_s"
+            },
+            "summary": "业务 Rank 的排队等待、跨 NUMA 迁移与中断核争用均可忽略；acl_thread/release_thread 呈高频短时间片（21.6 µs / 6.4 µs）模式",
+            "excerpt": "rank_total_run_s 23.199；on_irq_cpu_s 0.051；preempt 24936；mig 11；wakeup_latency {n:602831, p50 2.0us, p90 3.0us, p99 5.0us, max 238773us, gt1ms:3, gt10ms:2}；pt_autograd 11.933s/103 switches，acl_thread 6.732s/311217 switches/24862 R+，release_thread 1.619s/251740 switches",
+            "metric": {
+              "name": "业务线程唤醒→切换延迟 P99",
+              "value": "5（n=602,831；>1 ms 仅 3 次；跨 NUMA 迁移 11 次；落在 SQ 中断核上 0.22%）",
+              "unit": "µs"
+            },
+            "supports": [
+              "排除「调度等待/跨 NUMA 抢占」为瓶颈"
+            ],
+            "refutes": [
+              "H2 跨 NUMA 调度等待",
+              "H3 抢占导致下发延迟"
+            ],
+            "confidence": "medium"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\trace.txt; hostbound\\trace_stats\\cpu*.txt; trace_overrun.txt",
+              "location": "trace_scan.json 头部；trace_stats 640 个文件；trace_overrun.txt"
+            },
+            "summary": "导出的 trace 只覆盖 1 秒且 206 个 CPU 完全静默（这些核在 trace_stats 中 entries 均 >0，如 cpu14 200,689），另有 4,278,135 次 overrun",
+            "excerpt": "{\"lines\":6501021,\"ts_min\":8810995.2,\"ts_max\":8810996.199999,\"ts_span\":0.9999990016222,\"silent_cpu_count\":206,\"events\":{\"sched_switch\":1442027,\"cpu_idle\":1550552,...}}；trace_stats 汇总 entries 67,104,077 / overrun 4,278,135 / dropped 0",
+            "metric": {
+              "name": "trace 导出覆盖率",
+              "value": "约 9.7%（6.50M 行 / 67.10M 缓冲事件）；时间跨度 1.00 s / 声明 10 s；434/640 CPU 有数据",
+              "unit": "%"
+            },
+            "supports": [],
+            "refutes": [
+              "「10 s 全量 ftrace 窗口可用于结论」"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_info_start.txt; npu_smi_info.txt",
+              "location": "AICore(%) 列，16 个 die"
+            },
+            "summary": "设备侧大部分时间空闲，且各 die 差异极大（0%–41%），但包内无 msprof Device 时间线可与 Host 等待对齐",
+            "excerpt": "start: 0/0 AICore 42，1/0 42，1/1 36，2/0 11，2/1 0，3/0 0，3/1 34 …；end: 0/0 41，0/1 34，1/0 1，1/1 0，2/0 1，2/1 1，3/0 18，3/1 25，4/0 31，4/1 35，5/0 26，5/1 33，6/0 30，6/1 30，7/0 30，7/1 41",
+            "metric": {
+              "name": "AICore 利用率",
+              "value": "end 快照平均约 26–30%，NPU1/NPU2 共 4 个 die 仅 0–1%",
+              "unit": "%"
+            },
+            "supports": [
+              "H4（设备空泡存在，但无法归因到 Host）"
+            ],
+            "refutes": [],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\process_start.json",
+              "location": "threads[].name 汇总；trace_scan.json 按线程名聚合"
+            },
+            "summary": "无 DataLoader worker；HCCL 相关线程在窗口内几乎不占 CPU",
+            "excerpt": "thread_name_top: Hccl_ThrdManage 36, AOE_RTKB 16, CaffeTaskThread 5, python3 3, hccl_watchdog_t 2, AtraceMonitor 1, PlogFlush 1, adx_data_dump_t 1, MONITOR_0 1, REPORT_RAS 1（共 89 线程/rank）；trace 1 s 窗口内 Hccl_HeartBeat 合计 0.062 s、32 个 hccl_watchdog_t 合计 0.001 s",
+            "supports": [],
+            "refutes": [
+              "DataLoader 造成停顿",
+              "HCCL 等待线程占用关键 CPU"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\process_start.json",
+              "location": "threads[tid=829649].cgroup_cpu"
+            },
+            "summary": "容器无 CPU 配额、无 throttling 记录，内存限额为无限",
+            "excerpt": "{\"path\":\"/sys/fs/cgroup/cpu,cpuacct/docker/9fd65a03…\",\"cpu.stat\":\"nr_periods 0\\nnr_throttled 0\\nthrottled_time 0\",\"cpu.cfs_quota_us\":\"-1\"}；{\"path\":\"/sys/fs/cgroup/memory/docker/9fd65a03…\",\"memory.limit_in_bytes\":\"9223372036854771712\",\"memory.usage_in_bytes\":\"94690721792\"}",
+            "supports": [],
+            "refutes": [
+              "CPU 配额/内存限额限流"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\schedstat.txt + hostbound\\schedstat_at_end.txt",
+              "location": "cpuN 行第 7/8/9 字段（本内核前 6 个字段恒为 0）"
+            },
+            "summary": "全机可运行等待占运行时间 0.45%，无排队拥塞",
+            "excerpt": "run_delay 合计 10.5 s / rq_cpu_time 2309.9 s → 等待占比 0.45%；pcount 38,597,991；平均每片等待 0.27 µs；单核最大 cpu330 run_delay 267.3 ms（wait_pct 3.87%）",
+            "metric": {
+              "name": "全机 runqueue 等待占比",
+              "value": 0.45,
+              "unit": "%"
+            },
+            "supports": [],
+            "refutes": [
+              "H2 调度等待"
+            ],
+            "confidence": "high"
+          },
+          {
+            "origin": "tool",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_numa_maps_end.txt; environment\\host\\numa_balancing.txt",
+              "location": "16 个 rank 的 numa_maps 页分布汇总"
+            },
+            "summary": "业务内存页明显偏斜到 node2（39.4%），且 autoNUMA 关闭；按 Skill 规则页分布本身不能证明远端访存流量",
+            "excerpt": "rank_numa_pages_pct = {node0 7.2, node1 11.6, node2 39.4, node3 6.7, node4 4.6, node5 15.3, node6 8.9, node7 6.1}；numa_balancing.txt = 0；thp = [always]",
+            "supports": [
+              "H2（潜在配置风险，待验证）"
+            ],
+            "refutes": [],
+            "confidence": "high"
+          },
+          {
+            "origin": "file",
+            "source": {
+              "file": "D:\\harness\\work\\pkg_win\\hostbound\\collection_entries.jsonl; resource_start.json",
+              "location": "非 COLLECTED 条目；resource_start.json files 段"
+            },
+            "summary": "numactl/numastat、cpuidle sysfs、PSI 均未采到，NPU→CPU 硬件亲和与 /proc/irq smp_affinity 也不在包内",
+            "excerpt": "COMMAND_NOT_FOUND 41 项（numactl -H / numastat / numastat -p）；UNSUPPORTED 14 项（idle_start/end.json、atb、mindie、pid 957293）；/proc/pressure/{cpu,memory,io} status=UNAVAILABLE；pid_957293_affinity: taskset: failed to get pid 957293's affinity: No such process",
+            "supports": [],
+            "refutes": [
+              "「可完整判定 NUMA 亲和与 idle 状态」"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "confirmed_facts": [
+          "采集包内业务为 host_stress_train/train.py（DP16/PP1/TP1，2000 step，16:33:10 启动），16 个 rank 各独占 1 个 Ascend910 die；与比对目录 cmp_deepep_rank0_vs_h20（DeepEP rank0 vs H20）不是同一负载",
+          "机型 Atlas 800T A3，Kunpeng 920 7285Z，640 CPU / 8 NUMA，openEuler 22.03 SP4，kernel 5.10.0-216.0.0.115.oe2203sp4.aarch64",
+          "320 个 cpufreq policy 全部 performance，scaling_max_freq=cpuinfo_max_freq=3.0 GHz，窗口内时间加权平均 2.997–3.001 GHz，无低频 policy；640 CPU 全部在线",
+          "16 个 rank 与 torchrun 全程 affinity 0-639，容器 cpuset 0-639/mems 0-7，cpu.cfs_quota_us=-1 且 nr_throttled=0/throttled_time=0（无绑核、无配额限流）",
+          "全机 /proc/stat 差分（约 44.4 s 窗口）：idle 91.22%、user 3.17%、system 4.40%、irq 1.12%、softirq 0.09%、iowait 0、steal 0；平均单核忙碌 8.80%，单核最高 69.71%",
+          "16 条 sq_send_trigger_irq 各 100% 集中在单个 CPU，速率 14.0–17.2 千次/秒；对应 CPU 在 trace 1 s 窗口内硬中断占 29–37%，任务时间主要被 unbound kworker 占据",
+          "业务线程在 trace 1 s 窗口内合计运行 23.20 s，唤醒→切换延迟 P50 2 µs / P99 5 µs（n=602,831，>1 ms 仅 3 次），跨 NUMA 迁移仅 11 次，落在 16 个 SQ 中断核上的时间占 0.22%",
+          "trace 导出不完整：仅 6,501,021 行、时间跨度 1.00 s、仅 434/640 CPU 有事件，而 trace_stats 显示 640 核共 67,104,077 条缓冲事件、overrun 4,278,135、dropped 0",
+          "设备侧 npu-smi AICore% 起始 42/42/42/36/11/0/0/34…，结束 41/34/1/0/1/1/18/25/31/35/26/33/30/30/30/41（平均约 26–30%，4 个 die 仅 0–1%）",
+          "无 DataLoader worker 线程/进程；HCCL 线程（Hccl_ThrdManage 36/rank、hccl_watchdog_t 2/rank）在窗口内几乎不占 CPU"
+        ],
+        "hypotheses": [
+          {
+            "text": "16 个 die 的 sq_send_trigger_irq 单核 1.4–1.7 万次/秒 + 29–37% 硬中断，可能构成该 die 提交路径的单点瓶颈，导致部分 die（如 NPU1/NPU2）出现 0–1% AICore 的空泡",
+            "needs": "补采 /proc/irq/<N>/smp_affinity_list 与 /sys/bus/pci/devices/<BDF>/numa_node，把 16 条 sq_send_trigger_irq 映射到 die 与 NUMA 节点；并用 msprof 采集同窗口 Device 时间线，确认 4 个 0–1% AICore 的 die 是否在该时刻卡在 Host 下发"
+          },
+          {
+            "text": "导出的 trace 只覆盖 1 s/434 核，可能低估了业务线程与 SQ 中断核的争用以及尾部唤醒延迟（例如 max 238.8 ms 的长尾）",
+            "needs": "用 --buffer-size 更大或 --minimal 模式复采，使 trace 覆盖完整 10 s 与 640 核；再确认业务线程在中断核上的占比与唤醒延迟分布是否稳定"
+          },
+          {
+            "text": "Host 采集来自 host_stress_train 负载，若其本身含人为 host 压力构造，则其 CPU/IRQ 特征与真实业务负载不可比",
+            "needs": "在同一 DeepEP 训练窗口内复采 Host 证据并与比对数据的时间窗对齐"
+          }
+        ],
+        "excluded_causes": [
+          "CPU 降频/非高性能模式：320/320 policy 为 performance，scaling_max=cpuinfo_max=3.0 GHz，窗口时间加权平均 2.997–3.001 GHz，无低频 policy（固件层功耗策略仍未知）",
+          "离线 CPU：cpu_online=0-639，640 核全部在线",
+          "CPU 配额/限流：容器 cpu.cfs_quota_us=-1，nr_throttled=0，throttled_time=0",
+          "整机 CPU 饱和：全机 idle 91.22%，平均单核忙碌 8.80%",
+          "业务线程排队等待：唤醒→切换 P99 5 µs（n=602,831，>1 ms 仅 3 次）；schedstat 全机等待占比 0.45%",
+          "大规模跨 NUMA 迁移：trace 1 s 窗口内业务线程跨 NUMA 迁移仅 11 次",
+          "业务线程与 NPU SQ 中断核争用：业务线程落在 16 个 SQ 中断核上的运行时间仅 0.051 s / 23.20 s（0.22%）",
+          "DataLoader 停顿：16 个 rank 进程内无 DataLoader worker 线程/进程",
+          "HCCL 等待线程占关键 CPU：Hccl_HeartBeat 合计 0.062 s、32 个 hccl_watchdog_t 合计 0.001 s（1 s 窗口）",
+          "内存/磁盘压力：iowait 0.00%、steal 0.00%；容器内存限额为无限（usage 94.7 GB）"
+        ],
+        "missing_data": [
+          {
+            "name": "同窗口 CANN/msprof Device 时间线",
+            "reason": "确认 4 个 die 的 0–1% AICore 空泡是否与 Host 侧下发/等待同期；无此数据只能给「Host 侧风险」，不能判定 HostBound",
+            "hypothesis": "H4 Host/Device overlap",
+            "dataKinds": [
+              "profiling",
+              "gpu-trace",
+              "compare-result"
+            ],
+            "namePatterns": [],
+            "howToCollect": "在与比对数据同一次训练中，用官方 msProf 采集 NPU 侧 collection-dir（不改 CANN/msProf 源码，只导入/导出）；需用户授权业务侧插桩/采集开销",
+            "alternatives": [
+              "比对侧若已有 msprof collection-dir，可用其 Host/Device 时间线近似对齐（需标注时钟域为近似关联）"
+            ]
+          },
+          {
+            "name": "NPU→CPU 硬件亲和与 IRQ→设备映射",
+            "reason": "Atlas 800T A3 缺显式 CPU 亲和，无法判定「观测 NUMA → 亲和 NUMA」与中断核分布不均的成因",
+            "hypothesis": "H2 亲和性/NUMA 放置",
+            "dataKinds": [
+              "env-info",
+              "host-snapshot"
+            ],
+            "namePatterns": [
+              "smp_affinity",
+              "numa_node",
+              "npu_smi_map"
+            ],
+            "howToCollect": "在 NPU 宿主机（物理机，容器外，需 root）执行：cat /sys/class/dmi/id/product_name；npu-smi info -t product -i 0 -c 0；对 16 个 die 记录 /sys/bus/pci/devices/<BDF>/numa_node（npu-smi info 中的 Bus-Id 已给出 0000:81/83/85/87/89/8B/8D/8F/91/93/95/97/99/9B/9D/9F）与 /proc/irq/<IRQ>/smp_affinity_list",
+            "alternatives": [
+              "npu-smi info -t product -i 0 -c 0（包内未采）"
+            ]
+          },
+          {
+            "name": "覆盖完整窗口与全部 CPU 的 ftrace 复采",
+            "reason": "当前导出仅 1 s、434/640 CPU、约 9.7% 事件，且 overrun 4,278,135；结论窗口过窄",
+            "hypothesis": "H3 IRQ/抢占 + 采集完整性",
+            "dataKinds": [
+              "host-snapshot",
+              "device-log"
+            ],
+            "namePatterns": [
+              "trace\\.txt",
+              "trace_stats/cpu\\d+\\.txt",
+              "trace_overrun\\.txt"
+            ],
+            "howToCollect": "在 NPU 宿主机（物理机、容器外、需 root）执行：sudo bash scripts/cpu_trace_collect.sh --pid <16 个 rank PID> --duration 30 --buffer-size 65536 --output /home/hxl/report；成功判据：trace.txt 时间跨度≈duration、640 个 CPU 均有事件、trace_stats 的 entries 与导出行数一致、trace_overrun 显著下降",
+            "alternatives": [
+              "用 --minimal 或提高 --buffer-size 降低事件速率后复采"
+            ]
+          },
+          {
+            "name": "Python GIL 争用证据",
+            "reason": "本轮无 gil_tracer 数据，无法评估 GIL 对算子下发延迟的影响",
+            "hypothesis": "H3 Python GIL",
+            "dataKinds": [
+              "profiling"
+            ],
+            "namePatterns": [],
+            "howToCollect": "官方 gil_tracer，需 root + sysTrace + 指定 PID + 短窗口，无侵入；必须获得用户授权后单独执行",
+            "alternatives": [
+              "用 sched_switch 的 R+ 切出与同核执行重叠做竞争候选（本轮已量化）"
+            ]
+          },
+          {
+            "name": "比对数据的采集时间窗与业务身份",
+            "reason": "确认 Host 采集与算子比对是否同一次训练窗口（本任务无权访问比对目录）",
+            "hypothesis": "H5 时间窗对齐",
+            "dataKinds": [
+              "compare-result",
+              "env-info"
+            ],
+            "namePatterns": [],
+            "howToCollect": "由主控/用户确认 D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20 的采集时间窗与训练脚本；若需对齐，应在同一次训练中同时采集 Host 包与算子比对数据",
+            "alternatives": [
+              "本轮已通过进程/负载身份比对判定不是同一负载（Host 包为 host_stress_train，比对为 DeepEP rank0 vs H20）"
+            ]
+          }
+        ],
+        "recommended_next_skills": [
+          {
+            "name": "prof-compare",
+            "reason": "Host 证据不能解释比对结果（负载不同），且本窗口内无 Host 瓶颈证据",
+            "objective": "在 Host 侧已排除饱和/限流/降频/排队等待的前提下，重新审视 GPU(DeepEP rank0/H20) 与 NPU 的算子级差异，确认慢点是否在 Device kernel、算子形状/精度或通信拓扑"
+          },
+          {
+            "name": "cluster-analysis",
+            "reason": "需要 Device 时间线才能确认设备空泡归因；本轮 Host 侧无对应等待证据",
+            "objective": "对同一次 NPU 训练的 Prof 数据做单卡/多卡性能分析，定位 4 个 0–1% AICore die 的空泡来源（通信等待、算子下发或木桶效应）"
+          },
+          {
+            "name": "ascend-dump-analyzer",
+            "reason": "本轮已确认机型为 Atlas 800T A3，但未逐项比对软件栈版本；环境差异是 NPU vs GPU 慢的常见来源",
+            "objective": "用包内 msprechecker_dumped.json 与 GPU 侧环境做版本/配置漂移比对（CANN/HDK/TorchNPU/驱动），排查环境差异导致的速度差"
+          }
+        ],
+        "recommended_actions": [
+          "【最高优先，需要用户授权】在与比对数据同一次训练（同一脚本、同一 step 区间）复采 Host 证据：sudo bash scripts/cpu_trace_collect.sh --pid <16 个 rank PID> --duration 30 --buffer-size 65536 --output <目录>；并同时采集 msprof Device 时间线。当前 trace 仅 1 s/434 核、overrun 428 万，不足以支撑任何 HostBound 结论。",
+          "【需要用户授权】补齐 NPU 硬件亲和与 IRQ 映射：cat /sys/class/dmi/id/product_name、npu-smi info -t product -i 0 -c 0、每个 die 的 /sys/bus/pci/devices/<BDF>/numa_node 与 /proc/irq/<IRQ>/smp_affinity_list；用于判定 16 个 SQ 中断核在 NUMA 上的不均分布（node5:5、node7:0）是否为配置问题。",
+          "【需要用户授权】用官方 host_analyzer 只读生成 IRQ/affinity 建议与预检，重点评估 16 条 sq_send_trigger_irq 单核 1.4–1.7 万次/秒 + 29–37% 硬中断是否构成对应 die 的下发瓶颈；不得自动绑核、写 IRQ affinity 或停 irqbalance。",
+          "【需要用户授权】若要做 locality 绑核实验，先确认框架 binder 状态（当前无 binder、cpuset 全开、CPU 配额无限），按 ascend_bind.py plan 逐 TID 核对；因 A3 缺显式硬件亲和，方案须标注为 A3 分配策略（按逻辑 NPU ID 在可用 NUMA 均衡轮转）而非硬件事实。",
+          "【需要用户授权】如需评估 GIL，单独使用官方 gil_tracer（root + sysTrace + 指定 PID + 短窗口）；本负载无 DataLoader，无需为其做额外排查。",
+          "【无需授权】把本轮结论同步给算子比对方向：Host 侧在本窗口内没有 CPU 饱和、限流、降频或排队等待证据；「NPU 比 GPU 慢」应优先在算子/通信/Device 侧排查，而非归因于 Host。",
+          "【建议】由主控在更长预算下重跑 Skill 官方分析器（analyze_cpu_trace.py），以补齐 hostbound_report.html / report_data.json / bind_design.json；建议先完成第 1 条复采，否则分析器同样会被 1 s/434 核的残缺 trace 误导。"
+        ],
+        "confidence": "medium",
+        "limitations": [
+          "Skill 官方分析器 analyze_cpu_trace.py 已在 763 MB trace + 2×103 MB 进程快照上启动，但超出本轮时间预算未完成并已终止；未产出 hostbound_report.html / report_data.json / cpu_binder_simple.py / bind_design.json（Skill 固定交付缺项）。",
+          "trace 导出严重不完整：仅 1.00 s（声明 10 s）、6,501,021 行、434/640 CPU（206 核静默但 trace_stats 中 entries>0），约缓冲事件的 9.7%；另 trace_overrun=4,278,135。所有调度/中断时间结论限定在「1 秒、434 核」窗口。",
+          "/proc/stat、interrupts、softirqs、schedstat 的前后快照相隔约 44.4 s（含 31.6 s 采集准备 + 10 s trace），与 trace 窗口不可互换；IRQ 速率与 CPU 利用率按 44.4 s 计算。",
+          "schedstat 字段映射为本内核实测校正（第 7/8/9 字段为 rq_cpu_time/run_delay/pcount，前 6 个字段恒为 0），与内核文档默认布局不同。",
+          "无 msprof/CANN Device 时间线，无法确认 HostBound（Skill 规则 6）；无 gil_tracer、PMU 数据；无 NPU→CPU 硬件亲和与 /proc/irq smp_affinity；numactl/numastat、cpuidle sysfs、PSI 均未采到。",
+          "比对数据 D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20 不在本任务可访问范围，未读取，其采集时间窗无法核对。",
+          "未执行任何现场变更、绑核、PMU、GIL、msprof 或 host_analyzer 操作；未修改用户原始数据。"
+        ],
+        "output_files": [
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\result.md",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\host_probe.json",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\host_probe2.json",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\trace_scan.json",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\host_probe.log",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\host_probe2.log",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\trace_scan.log",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\host_probe.py",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\host_probe2.py",
+          "D:\\dsh-insight-data-test\\cases\\CASE-20261218-0002\\agents\\T02\\trace_scan.py"
+        ],
+        "duration_ms": 504452,
+        "evidenceIds": [
+          "E012",
+          "E013",
+          "E014",
+          "E015",
+          "E016",
+          "E017",
+          "E018",
+          "E019",
+          "E020",
+          "E021",
+          "E022",
+          "E023",
+          "E024",
+          "E025",
+          "E026"
+        ]
+      },
+      "error": null
+    }
+  ],
+  "parallelism": {
+    "pairs": [
+      {
+        "a": "T01",
+        "b": "T02",
+        "overlapMs": 473208
+      }
+    ],
+    "maxConcurrent": 2,
+    "ran": [
+      {
+        "id": "T01",
+        "agentName": "GPU/NPU 算子比对 Agent",
+        "skill": "prof-compare",
+        "childId": "f3b2e35e-139c-4b7e-a01c-09db4fb19256",
+        "start": 1797567996355,
+        "end": 1797568469563
+      },
+      {
+        "id": "T02",
+        "agentName": "Host 性能分析 Agent",
+        "skill": "cpu-host-performance",
+        "childId": "1b58f6f6-e123-4442-94e1-8741bdd338f1",
+        "start": 1797567996332,
+        "end": 1797568500784
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "id": "E001",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\总体性能比对.csv",
+        "location": "L3、L17、L33-L36"
+      },
+      "summary": "NPU 单 step E2E 比 H20 快 2109.42 ms，唯一劣化维度是 Free Time +166.08 ms（纯 Free +431.37 ms）",
+      "excerpt": "Computing Time,5166.53,0.7628,99693,2930.946542,0.6285,9311,-2235.58,0.5673 / Uncovered Communication Time,849.458,0.1254,/,809.537527,0.1736,/,-39.92,0.953 / Free Time,757.09108,0.1118,/,923.172782,0.198,/ ,166.08,1.2194 / SDMA,265.286095,...,0,0,/,-265.29,0 / Free,491.804985,...,923.172782,...,431.37,1.8771 / E2E Time,6773.07908,1,/,4663.656851,1,/,-2109.42,0.6886",
+      "metric": {
+        "name": "E2E / Computing / Free 分解",
+        "value": "NPU−GPU = −2109.42 / −2235.58 / +166.08",
+        "unit": "ms"
+      },
+      "supports": [
+        "F1",
+        "H2"
+      ],
+      "refutes": [
+        "“该比对产物显示 NPU 比 H20 慢”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "a28e944f9b37e5c7"
+    },
+    {
+      "id": "E002",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子统计比对.csv",
+        "location": "全表 160 数据行；脚本 analyze_cmp.py 汇总"
+      },
+      "summary": "算子统计比对几乎全是未匹配项：97.3% 的 NPU device 时间落在 base=0 的行，GPU 侧 2495.54 ms 集中在 15 个 Pipeline::dualpipev 标记行",
+      "excerpt": "rows=160 sum_base_ms=2806.75 sum_comp_ms=3213.4 matched_rows=28 matched_base_ms=311.21 matched_comp_ms=87.34 npu_only_rows=57 npu_only_ms=3126.06 gpu_only_rows=15 gpu_only_ms=2495.54 both_zero_rows=60",
+      "metric": {
+        "name": "算子级匹配覆盖率",
+        "value": "匹配仅覆盖 GPU 6.0% / NPU 3.0%",
+        "unit": "ms"
+      },
+      "supports": [
+        "H4",
+        "PD-1",
+        "PD-2"
+      ],
+      "refutes": [
+        "“Top10 劣化算子集中度 631% 说明劣化集中在少数算子”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "aa612a10a35d19db"
+    },
+    {
+      "id": "E003",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子统计比对.csv",
+        "location": "L3-L12（Top10 全为 base=0）；L149-L162（GPU-only Pipeline 行）"
+      },
+      "summary": "所谓“劣化 Top10”全部是 GPU 侧计数为 0 的 NPU 独有算子，属新增项而非劣化",
+      "excerpt": "1,autograd::engine::evaluate_function: _FusedDispatchBackward,0,0,581.448058,48,581.45,INF / 2,..._MMQKernelsLinearCrossEntropyBackward,0,0,575.708914,8,575.71,INF / 3,Optimizer.step#Muon.step,0,0,374.553287,2,374.55,INF / 147,Pipeline::dualpipev(F)[step_1_and_2 fwd_stage=0 ...],129.710808,1,0,0,-129.71,0",
+      "supports": [
+        "PD-1",
+        "H4"
+      ],
+      "refutes": [
+        "“NPU 新增 _FusedDispatchBackward/Muon.step 等算子导致劣化”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "7199f0a7dbb4ff42"
+    },
+    {
+      "id": "E004",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\通信比对.csv",
+        "location": "L3（GPU 唯一行）与 L4/L11/L17/L21/L28（NPU 五个父行）"
+      },
+      "summary": "通信比对 100% 未匹配，工具据此得出的“通信极端改善”是假结论",
+      "excerpt": "1,nccldevkernel,,101,849456.602,8410.46,327339.152,10.112,,,,0,,,,-849456.6,0 / 2,,,,0,,,,allgather,,62,66015.605,... / 15,,,,0,,,,batchsendrecv,,9,268254.717,... / 19,,,,0,,,,allreduce,,6,312831.224,... / 26,,,,0,,,,alltoallv,,2,144281.22,...",
+      "metric": {
+        "name": "通信比对匹配情况",
+        "value": "GPU 849456.6（1 行）vs NPU 809537.5（5 行）",
+        "unit": "us"
+      },
+      "supports": [
+        "PD-3",
+        "H4"
+      ],
+      "refutes": [
+        "“nccldevkernel 从 849457us 降至 0us，极端改善”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "73ea3871f2082bf0"
+    },
+    {
+      "id": "E005",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\family_compare.json",
+        "location": "npu_top_by_family / gpu_top_by_family；由 analyze_extra.py 配对"
+      },
+      "summary": "同名同次数的自定义 kernel 对照中，_swiglu_bf16_backward_kernel 是 NPU 最大单点真实劣化（+270.7 ms）",
+      "excerpt": "_swiglu_bf16_backward_kernel NPU 96 calls 302.6 ms (3.152 ms/call) | GPU 96 calls 31.9 ms (0.332 ms/call) | per-call NPU/GPU=9.49；_k_rms_norm_forward_kernel 96/96 → 1.47；_swiglu_bf16_kernel NPU 210 vs GPU 240 → 1.49；_update_momentum_and_grad_kern NPU 171 vs GPU 3099 → 3.12",
+      "metric": {
+        "name": "同名自定义 kernel 单次耗时",
+        "value": "swiglu bwd 3.152 vs 0.332（9.49×）",
+        "unit": "ms/次"
+      },
+      "supports": [
+        "F2",
+        "H1"
+      ],
+      "refutes": [],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "34b3db489aa6ab65"
+    },
+    {
+      "id": "E006",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\gpu_families_verify.json",
+        "location": "top_by_family['集合通信(NCCL)'] 与 通信比对.csv 父行配对"
+      },
+      "summary": "按集合通信类型重配后，次数高度一致（62/62、6/6、22/22），allreduce 与 reducescatter 是 NPU 真实劣化项",
+      "excerpt": "allgather NPU 62/66.02 ms vs GPU 62/86.03 ms (0.77)；allreduce NPU 6/312.83 ms vs GPU 6/138.17 ms (2.26)；reducescatter NPU 22/18.15 ms vs GPU 22/7.45 ms (2.44)；batchsendrecv NPU 9/268.25 ms vs GPU SendRecv 11/617.81 ms (0.43)；alltoallv NPU 2/144.28 ms（GPU 无对应）",
+      "metric": {
+        "name": "集合通信逐类型对照",
+        "value": "allreduce +174.66 ms（2.26×）；reducescatter +10.70 ms",
+        "unit": "ms"
+      },
+      "supports": [
+        "F3",
+        "H3"
+      ],
+      "refutes": [
+        "“通信不是差异来源，两侧完全持平”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "6976ebabc2a800b5"
+    },
+    {
+      "id": "E007",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\API比对.csv",
+        "location": "L7-L12（to/_to_copy/copy_）、L25-L28（item/_local_scalar_dense）、L145 等（sync 行）"
+      },
+      "summary": "NPU Host 侧拷贝/类型转换与标量同步是最大的 Host 开销，与 923 ms 设备空转方向一致",
+      "excerpt": "aten::copy_ b_total=62.34 b_self=11.63 b_calls=2125 | c_total=1518.57 c_self=1513.47 c_calls=2664；aten::to b 23.95/537 → c 1522.28/1198；aten::_to_copy b 23.39/454 → c 1519.35/1107；aten::_local_scalar_dense b_self=0.25/168 → c_self=278.41/322；Event::synchronize c_self=133.37/11；cudaEventSynchronize b_self=1620.04/11；cudaGraphLaunch b_self=1219.78/3",
+      "metric": {
+        "name": "Host API self 耗时",
+        "value": "NPU copy_ self 1513.47（2664 次）vs GPU 11.63（2125 次）",
+        "unit": "ms"
+      },
+      "supports": [
+        "F4",
+        "H2"
+      ],
+      "refutes": [],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "c8c39247988b02db"
+    },
+    {
+      "id": "E008",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\算子明细比对.csv",
+        "location": "全表 8952 数据行；comp dtype 统计 8492/8492 为 N/A"
+      },
+      "summary": "NPU 侧输入类型全为 N/A，精度一致性无法验证；明细行按名字配对，300/658 匹配行形状不同（但耗时可忽略）",
+      "excerpt": "1,aten::zero_,[[756678656]],['float'],\"void at::native::vectorized_elementwise_kernel...\",764.482,aten::zero_,756678656,N/A,\"aclnnInplaceZero_ZerosLikeAiCore_ZerosLike, 2662, AI_VECTOR_CORE, ...\",2194.223,1429.74,2.8702",
+      "supports": [
+        "PD-7",
+        "PD-8",
+        "H4"
+      ],
+      "refutes": [
+        "“可据此判断两侧精度一致”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "2aec78f884db387c"
+    },
+    {
+      "id": "E009",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\gpu_families_verify.json",
+        "location": "families[] 与 top_by_family['稠密 GEMM']"
+      },
+      "summary": "GPU 侧 FA-bwd（cutlass FlashAttnBwdSm90，28 次 111.28 ms）被分类规则归入稠密 GEMM 族，导致 family_compare.json 的 GPU Attention=0",
+      "excerpt": "\"family\": \"Attention\", \"gpu_ms\": 0.0, \"gpu_calls\": 0, \"npu_ms\": 140.0；GPU 稠密 GEMM 族 3357772.142 us 内含 \"void cutlass::device_kernel<flash::enable_sm90_or_later<flash::FlashAttnBwdSm90...\" count 28, total_us 111283.56",
+      "metric": {
+        "name": "GPU FA-bwd 被归入 GEMM 族",
+        "value": "111283.56（28 次）",
+        "unit": "us"
+      },
+      "supports": [
+        "PD-5",
+        "PD-6"
+      ],
+      "refutes": [
+        "“GPU 侧没有 Attention 耗时”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "d455d98e739c370d"
+    },
+    {
+      "id": "E010",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\chinese_xlsx\\chinese_csv\\总体性能比对.csv",
+        "location": "L18-L32（通信分组 Wait/Transmit）"
+      },
+      "summary": "本产物内通信等待占比为 71.8%，与既有 summary 的 98% 等待说法不一致",
+      "excerpt": "group_name_0b4cef... total=268.25 wait=268.25 transmit=0.00；group_name_984d4e... total=403.96 wait=215.64 transmit=188.32；group_name_89daef... total=40.65 wait=1.42 transmit=39.23；group_name_70d1755... total=96.64 wait=96.09 transmit=0.55；合计 wait=581.45 (71.8%) transmit=228.09 (28.2%)",
+      "metric": {
+        "name": "NPU 未掩盖通信 Wait/Transmit 构成",
+        "value": "Wait 581.45（71.8%）/ Transmit 228.09（28.2%）",
+        "unit": "ms"
+      },
+      "supports": [
+        "F6"
+      ],
+      "refutes": [
+        "compare_summary_CN.md “传输仅约 15 ms、98% 是 wait/sync”"
+      ],
+      "confidence": "medium",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "5f9b5fd11ab5745d"
+    },
+    {
+      "id": "E011",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work_cmp\\cmp_deepep_rank0_vs_h20\\compare_analysis_result.json",
+        "location": "analysis_summary.available_sheets / operator_compare / memory_statistic"
+      },
+      "summary": "解析器漏读 OperatorCompare（实际 8952 行）、内存零值注释误判为 NPU vs NPU、Top10 集中度 631% 属未匹配产物",
+      "excerpt": "\"available_sheets\": [\"OverallMetrics\",\"OperatorCompareStatistic\",\"OperatorCompare\",\"CommunicationCompare\",\"MemoryCompareStatistic\",\"MemoryCompare\",\"ApiCompare\"]；\"operator_compare\": {\"total_rows\": 0, \"top_details\": []}；\"concentration\": 631.0；\"zero_memory_note\": \"…可能未开启 profile_memory 采集或为 NPU vs NPU 无内存差异场景\"",
+      "supports": [
+        "PD-1",
+        "PD-9",
+        "PD-10"
+      ],
+      "refutes": [
+        "“OperatorCompare 无数据”",
+        "“本次为 NPU vs NPU 场景”"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.863Z",
+      "digest": "9ae11a43fe4f2521"
+    },
+    {
+      "id": "E012",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\environment\\msprechecker_dumped.json; D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_map.txt",
+        "location": "dump product_name 字段；npu_smi_map.txt 全表"
+      },
+      "summary": "确认机型为 Atlas 800T A3（8 NPU × 2 die = 16 颗 Ascend910），CPU 为 Kunpeng 920 7285Z；按 Skill 规则 A3 缺显式 CPU 亲和时硬件亲和保持未知",
+      "excerpt": "{\"product_name hits\": [\"Atlas 800T A3\", \"Kunpeng 920 7285Z\"]}；npu_smi_map.txt：NPU ID 0-7，每 NPU Chip 0/1 + Mcu，Phy-ID 0..15，Chip Name Ascend910",
+      "supports": [
+        "H2"
+      ],
+      "refutes": [],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "793a1cd13077afb6"
+    },
+    {
+      "id": "E013",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\pid_828213_cmdline_start.txt; pid_829649..829664_cmdline_start.txt; ps_end.txt",
+        "location": "pid_828213_cmdline_start.txt 第1行；ps_end.txt 中 tee …/train_16c_dp16_pp1_tp1_163310.log"
+      },
+      "summary": "Host 采集的业务是 host_stress_train 训练脚本（16:33:10 启动），与比对目录 cmp_deepep_rank0_vs_h20（DeepEP rank0 vs H20）不是同一模型/负载",
+      "excerpt": "/usr/local/python3.12.16/bin/python3 /usr/local/python3.12.16/bin/torchrun --nproc_per_node=16 --master_port=29711 /home/hxl/host_stress_train/train.py --dp 16 --pp 1 --tp 1 --steps 2000",
+      "supports": [
+        "H5"
+      ],
+      "refutes": [
+        "「本 Host 现象可直接解释已有算子比对结果」"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "1d0cc6fe0b04b636"
+    },
+    {
+      "id": "E014",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\frequency_start.json; frequency_samples.jsonl",
+        "location": "policies[].scaling_governor / scaling_max_freq / cpuinfo_max_freq；frequency_samples.jsonl 3 个采样点"
+      },
+      "summary": "OS 层面已是 performance + 满频上限，窗口实测平均频率贴近 3.0 GHz，未见降频",
+      "excerpt": "{\"id\":\"policy0\",...,\"scaling_cur_freq\":2999845,\"cpuinfo_max_freq\":3000000,\"scaling_min_freq\":400000,\"scaling_max_freq\":3000000,\"scaling_governor\":\"performance\",\"errors\":{}}；320/320 policy 均为 performance / 3000000 kHz",
+      "metric": {
+        "name": "时间加权平均频率",
+        "value": "min 2997.3 / mean 2999.3 / max 3000.6；低频(>5% 时间低于 90% 满频) policy 数 = 0",
+        "unit": "MHz"
+      },
+      "supports": [
+        "排除 H1"
+      ],
+      "refutes": [
+        "H1 未运行在高性能频率/降频"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "49924b67d93be5f3"
+    },
+    {
+      "id": "E015",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_affinity_start.txt / _end.txt; process_start.json",
+        "location": "pid_829649..829664 affinity 与 cgroup_cpu 段"
+      },
+      "summary": "全无绑核、cpuset 不受限、CPU 配额为 -1 且无 throttling 记录",
+      "excerpt": "pid 829649's current affinity list: 0-639（start/end 一致，16 个 rank + 828213 全部相同）；cgroup: cpuset.effective_cpus 0-639 / mems 0-7；cpu.cfs_quota_us -1，cpu.stat: nr_periods 0 nr_throttled 0 throttled_time 0",
+      "supports": [
+        "H2（无绑核属事实）",
+        "排除 CPU 配额限流"
+      ],
+      "refutes": [
+        "CPU 配额/限流导致停顿"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "a59028844185142e"
+    },
+    {
+      "id": "E016",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\proc_stat.txt + hostbound\\stat_at_end.txt",
+        "location": "cpu 汇总行与 640 个 cpuN 行差分"
+      },
+      "summary": "快照差分窗口约 44.4 s（含 31.6 s 采集准备 + 10 s trace），全机九成空闲，最忙核是 NPU SQ 中断核",
+      "excerpt": "aggregate_cpu_pct = {user 3.17, system 4.4, idle 91.22, iowait 0.0, irq 1.12, softirq 0.09, steal 0.0}；cpu_avg_busy 8.8%，cpu_max_busy 69.71%（cpu292，irq+softirq 36.31%）",
+      "metric": {
+        "name": "全机 CPU 利用率",
+        "value": "idle 91.22 / 平均忙碌 8.80 / 单核最高 69.71",
+        "unit": "%"
+      },
+      "supports": [
+        "排除「整机 CPU 饱和」"
+      ],
+      "refutes": [],
+      "confidence": "medium",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "d36ade029b6ed1ec"
+    },
+    {
+      "id": "E017",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\interrupts.txt + hostbound\\interrupts_at_end.txt",
+        "location": "irq 5338/5082/4314/5594/4570/5850/6106/3802/4826/3546/3290/4058/2522/6362/2778/3034"
+      },
+      "summary": "每 die 的 sq_send_trigger_irq 被钉在单个 CPU 上，速率 1.4–1.7 万次/秒；16 个中断核在 NUMA 上分布为 node0:1/node1:3/node2:1/node3:3/node4:1/node5:5/node6:2/node7:0",
+      "excerpt": "\"irq 5338 ITS-MSI 72876113 Edge sq_send_trigger_irq delta 762716 (17178.3/s) cpus=[{cpu:365,node:4,share:100}]\"；16 条 sq_send_trigger_irq 合计约 1130 万次，另有 16 条 cq_update_irq 各约 11.6 千次",
+      "metric": {
+        "name": "NPU SQ 触发中断速率",
+        "value": "13955 – 17178（每条 100% 集中在 1 个 CPU）",
+        "unit": "次/秒/IRQ"
+      },
+      "supports": [
+        "H3（IRQ 集中）",
+        "H2（中断核 NUMA 分布不均，待验证）"
+      ],
+      "refutes": [],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "06c3a2957a523dd2"
+    },
+    {
+      "id": "E018",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\trace.txt",
+        "location": "trace_scan.json → irq_cpu_detail（16 个 SQ 中断核 + 16 个 CQ 核）"
+      },
+      "summary": "SQ 中断核上硬中断占 29–37%，任务时间主要是 unbound kworker（最高 0.884 s/s）与 dev3_sq_task/dev7_sq_task，业务线程几乎不出现",
+      "excerpt": "{\"cpu\":365,\"irq_s\":0.3665,\"idle_s\":0.5734,\"busy_task_s\":0.3809,\"top_tasks\":[{\"comm\":\"kworker/u1289:9\",\"pid\":833646,\"sec\":0.3809},{\"comm\":\"swapper/365\",\"sec\":0.3493}],\"irq_names\":[[\"sq_send_trigger_irq\",18694]]}",
+      "metric": {
+        "name": "中断核硬中断时间占比",
+        "value": "28.6 – 37.3（1 s 窗口内 0.2855–0.3733 s）",
+        "unit": "%"
+      },
+      "supports": [
+        "H3"
+      ],
+      "refutes": [],
+      "confidence": "medium",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "d79e8028e444f76a"
+    },
+    {
+      "id": "E019",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\trace.txt",
+        "location": "trace_scan.json → rank_threads / wakeup_latency / rank_total_run_s"
+      },
+      "summary": "业务 Rank 的排队等待、跨 NUMA 迁移与中断核争用均可忽略；acl_thread/release_thread 呈高频短时间片（21.6 µs / 6.4 µs）模式",
+      "excerpt": "rank_total_run_s 23.199；on_irq_cpu_s 0.051；preempt 24936；mig 11；wakeup_latency {n:602831, p50 2.0us, p90 3.0us, p99 5.0us, max 238773us, gt1ms:3, gt10ms:2}；pt_autograd 11.933s/103 switches，acl_thread 6.732s/311217 switches/24862 R+，release_thread 1.619s/251740 switches",
+      "metric": {
+        "name": "业务线程唤醒→切换延迟 P99",
+        "value": "5（n=602,831；>1 ms 仅 3 次；跨 NUMA 迁移 11 次；落在 SQ 中断核上 0.22%）",
+        "unit": "µs"
+      },
+      "supports": [
+        "排除「调度等待/跨 NUMA 抢占」为瓶颈"
+      ],
+      "refutes": [
+        "H2 跨 NUMA 调度等待",
+        "H3 抢占导致下发延迟"
+      ],
+      "confidence": "medium",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "db8e307c4e7eab34"
+    },
+    {
+      "id": "E020",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\trace.txt; hostbound\\trace_stats\\cpu*.txt; trace_overrun.txt",
+        "location": "trace_scan.json 头部；trace_stats 640 个文件；trace_overrun.txt"
+      },
+      "summary": "导出的 trace 只覆盖 1 秒且 206 个 CPU 完全静默（这些核在 trace_stats 中 entries 均 >0，如 cpu14 200,689），另有 4,278,135 次 overrun",
+      "excerpt": "{\"lines\":6501021,\"ts_min\":8810995.2,\"ts_max\":8810996.199999,\"ts_span\":0.9999990016222,\"silent_cpu_count\":206,\"events\":{\"sched_switch\":1442027,\"cpu_idle\":1550552,...}}；trace_stats 汇总 entries 67,104,077 / overrun 4,278,135 / dropped 0",
+      "metric": {
+        "name": "trace 导出覆盖率",
+        "value": "约 9.7%（6.50M 行 / 67.10M 缓冲事件）；时间跨度 1.00 s / 声明 10 s；434/640 CPU 有数据",
+        "unit": "%"
+      },
+      "supports": [],
+      "refutes": [
+        "「10 s 全量 ftrace 窗口可用于结论」"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "9b4c57288f04fda4"
+    },
+    {
+      "id": "E021",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\npu_smi_info_start.txt; npu_smi_info.txt",
+        "location": "AICore(%) 列，16 个 die"
+      },
+      "summary": "设备侧大部分时间空闲，且各 die 差异极大（0%–41%），但包内无 msprof Device 时间线可与 Host 等待对齐",
+      "excerpt": "start: 0/0 AICore 42，1/0 42，1/1 36，2/0 11，2/1 0，3/0 0，3/1 34 …；end: 0/0 41，0/1 34，1/0 1，1/1 0，2/0 1，2/1 1，3/0 18，3/1 25，4/0 31，4/1 35，5/0 26，5/1 33，6/0 30，6/1 30，7/0 30，7/1 41",
+      "metric": {
+        "name": "AICore 利用率",
+        "value": "end 快照平均约 26–30%，NPU1/NPU2 共 4 个 die 仅 0–1%",
+        "unit": "%"
+      },
+      "supports": [
+        "H4（设备空泡存在，但无法归因到 Host）"
+      ],
+      "refutes": [],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "65de6472a4982192"
+    },
+    {
+      "id": "E022",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\process_start.json",
+        "location": "threads[].name 汇总；trace_scan.json 按线程名聚合"
+      },
+      "summary": "无 DataLoader worker；HCCL 相关线程在窗口内几乎不占 CPU",
+      "excerpt": "thread_name_top: Hccl_ThrdManage 36, AOE_RTKB 16, CaffeTaskThread 5, python3 3, hccl_watchdog_t 2, AtraceMonitor 1, PlogFlush 1, adx_data_dump_t 1, MONITOR_0 1, REPORT_RAS 1（共 89 线程/rank）；trace 1 s 窗口内 Hccl_HeartBeat 合计 0.062 s、32 个 hccl_watchdog_t 合计 0.001 s",
+      "supports": [],
+      "refutes": [
+        "DataLoader 造成停顿",
+        "HCCL 等待线程占用关键 CPU"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "53e08ae8a9dce4f3"
+    },
+    {
+      "id": "E023",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\process_start.json",
+        "location": "threads[tid=829649].cgroup_cpu"
+      },
+      "summary": "容器无 CPU 配额、无 throttling 记录，内存限额为无限",
+      "excerpt": "{\"path\":\"/sys/fs/cgroup/cpu,cpuacct/docker/9fd65a03…\",\"cpu.stat\":\"nr_periods 0\\nnr_throttled 0\\nthrottled_time 0\",\"cpu.cfs_quota_us\":\"-1\"}；{\"path\":\"/sys/fs/cgroup/memory/docker/9fd65a03…\",\"memory.limit_in_bytes\":\"9223372036854771712\",\"memory.usage_in_bytes\":\"94690721792\"}",
+      "supports": [],
+      "refutes": [
+        "CPU 配额/内存限额限流"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "d1fd6d636d456ff8"
+    },
+    {
+      "id": "E024",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\schedstat.txt + hostbound\\schedstat_at_end.txt",
+        "location": "cpuN 行第 7/8/9 字段（本内核前 6 个字段恒为 0）"
+      },
+      "summary": "全机可运行等待占运行时间 0.45%，无排队拥塞",
+      "excerpt": "run_delay 合计 10.5 s / rq_cpu_time 2309.9 s → 等待占比 0.45%；pcount 38,597,991；平均每片等待 0.27 µs；单核最大 cpu330 run_delay 267.3 ms（wait_pct 3.87%）",
+      "metric": {
+        "name": "全机 runqueue 等待占比",
+        "value": 0.45,
+        "unit": "%"
+      },
+      "supports": [],
+      "refutes": [
+        "H2 调度等待"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "d1b9aeca93b84345"
+    },
+    {
+      "id": "E025",
+      "origin": "tool",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\pid_*_numa_maps_end.txt; environment\\host\\numa_balancing.txt",
+        "location": "16 个 rank 的 numa_maps 页分布汇总"
+      },
+      "summary": "业务内存页明显偏斜到 node2（39.4%），且 autoNUMA 关闭；按 Skill 规则页分布本身不能证明远端访存流量",
+      "excerpt": "rank_numa_pages_pct = {node0 7.2, node1 11.6, node2 39.4, node3 6.7, node4 4.6, node5 15.3, node6 8.9, node7 6.1}；numa_balancing.txt = 0；thp = [always]",
+      "supports": [
+        "H2（潜在配置风险，待验证）"
+      ],
+      "refutes": [],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "a3238d0f62594beb"
+    },
+    {
+      "id": "E026",
+      "origin": "file",
+      "source": {
+        "file": "D:\\harness\\work\\pkg_win\\hostbound\\collection_entries.jsonl; resource_start.json",
+        "location": "非 COLLECTED 条目；resource_start.json files 段"
+      },
+      "summary": "numactl/numastat、cpuidle sysfs、PSI 均未采到，NPU→CPU 硬件亲和与 /proc/irq smp_affinity 也不在包内",
+      "excerpt": "COMMAND_NOT_FOUND 41 项（numactl -H / numastat / numastat -p）；UNSUPPORTED 14 项（idle_start/end.json、atb、mindie、pid 957293）；/proc/pressure/{cpu,memory,io} status=UNAVAILABLE；pid_957293_affinity: taskset: failed to get pid 957293's affinity: No such process",
+      "supports": [],
+      "refutes": [
+        "「可完整判定 NUMA 亲和与 idle 状态」"
+      ],
+      "confidence": "high",
+      "analyzedAt": "2026-12-18T04:35:00.865Z",
+      "digest": "625faf1e8676bb37"
+    }
+  ],
+  "missingData": [
+    {
+      "id": "M001",
+      "key": "与gpu/npu比对同一次训练窗口的npuhost/prof时间映射",
+      "name": "与 GPU/NPU 比对同一次训练窗口的 NPU Host/Prof 时间映射",
+      "priority": "P1",
+      "reason": "自动识别的比对产物时间范围为 2026-11-09，而 Host 包为 2026-11-23；若无法证明是同一 run、step 和进程窗口，Host 证据只能作为旁证，不能直接归因于已有算子差异。",
+      "hypothesis": "Host 包中的调度、频率、NUMA 或 overlap 问题与比对结果中的 Host API/设备空闲具有同一运行窗口关联。",
+      "forSkill": "cpu-host-performance",
+      "howToCollect": "在同一 NPU 训练任务、相同模型配置和稳态 step 窗口同步采集原始 Prof 与 hostbound 数据，并保留 run ID、step 时间戳、PID/TID、Rank 和 NPU 映射；优先补充现有原始 Prof 与 collection_manifest 的关联信息。",
+      "alternatives": [
+        "提供现有原始 NPU Prof 的 step 时间戳及 Host 包 PID/Rank 映射",
+        "选取代表性稳态 step 做一次短时同步复采",
+        "GPU trace 中完整的 Host API 时间线及进程线程信息",
+        "已有 GPU 机器的等负载系统监控和 CPU/NUMA 快照"
+      ],
+      "dataKinds": [
+        "profiling",
+        "host-snapshot",
+        "env-info"
+      ],
+      "namePatterns": [
+        "(?i)^collection_manifest\\.json$",
+        "(?i)(^|[\\\\/])(hostbound|trace_stats)([\\\\/]|$)",
+        "(?i)(prof_data|trace_view|profiler|_ascend_pt)",
+        "(?i)(sched_switch|ftrace|irq|numa|affinity|cpufreq|cpuinfo)",
+        "(?i)(cpuinfo|cpufreq|interrupts|numa|affinity|sched_switch|ftrace)",
+        "(?i)(pid_.*|rank.*|thread.*|npu_smi.*|nvidia-smi.*)"
+      ],
+      "requestedBy": [
+        "router"
+      ],
+      "status": "requested",
+      "requestedAt": "2026-12-18T04:26:35.565Z",
+      "updatedAt": "2026-12-18T04:26:35.567Z",
+      "resolvedAt": null,
+      "resolutionNote": null,
+      "foundAt": null
+    },
+    {
+      "id": "M002",
+      "key": "两侧原始profnpu*ascendpt目录+gpu*pttracejson",
+      "name": "两侧原始 Prof（NPU *_ascend_pt 目录 + GPU *.pt.trace.json）",
+      "priority": "P0",
+      "reason": "比对产物中 GPU device 时间仅 54.3% 归属到算子、NPU 算子表存在 282.5 ms 重复，且无 KernelCompare/单次执行明细；要确认 swiglu bwd 9.49× 是否为形状/精度差异，必须看原始 kernel 明细与张量签名。",
+      "hypothesis": "H4（异名/拆核/未匹配）与 H1（swiglu bwd 真实劣化）",
+      "howToCollect": "在 NPU 训练机（Ascend，容器内）用 msprof 采集单 step，产物目录需含 ASCEND_PROFILER_OUTPUT/（DB 或 Text）与 trace_view.json；在 H20 机器用 torch.profiler 导出 *.pt.trace.json（单 step，建议 with_stack）。把两侧目录放到可访问路径后重跑 prof-compare（--use_input_shape、--host-kernel）。",
+      "alternatives": [
+        "已有的 performance_comparison_result_20261109093518.xlsx（但缺 kernel 级与单次明细）",
+        "op_statistic.csv 的 OP Type + Count（无 shape/dtype）",
+        "step_trace_time.csv（仅总量）",
+        "无",
+        "比对侧若已有 msprof collection-dir，可用其 Host/Device 时间线近似对齐（需标注时钟域为近似关联）",
+        "npu-smi info -t product -i 0 -c 0（包内未采）",
+        "用 --minimal 或提高 --buffer-size 降低事件速率后复采",
+        "用 sched_switch 的 R+ 切出与同核执行重叠做竞争候选（本轮已量化）",
+        "本轮已通过进程/负载身份比对判定不是同一负载（Host 包为 host_stress_train，比对为 DeepEP rank0 vs H20）",
+        "若无法提供完整配置，至少提供两侧原启动命令、训练日志中的 step 时间、模型与并行切分、batch/序列长度和观察到的慢 step。",
+        "若完整目录过大，优先回传 NPU kernel_details.csv、op_statistic.csv、communication.json、step_trace_time.csv、trace_view.json，以及 GPU trace 和两侧 profiler 元数据。",
+        "若不能授权全机 ftrace，先使用同窗 msprof 的 Host API 与 Device 时间线验证 copy/free；在此之前不对 IRQ、NUMA 或绑核下结论。"
+      ],
+      "dataKinds": [
+        "profiling",
+        "gpu-trace",
+        "host-snapshot",
+        "compare-result",
+        "env-info",
+        "device-log"
+      ],
+      "namePatterns": [
+        "*_ascend_pt",
+        "*.pt.trace.json",
+        "ascend_pytorch_profiler_*.db",
+        "kernel_details.csv",
+        "operator_details.csv",
+        "trace_view.json",
+        "step_trace_time.csv",
+        "operator_memory.csv",
+        "memory_details.csv",
+        "smp_affinity",
+        "numa_node",
+        "npu_smi_map",
+        "trace\\.txt",
+        "trace_stats/cpu\\d+\\.txt",
+        "trace_overrun\\.txt",
+        "train*.log",
+        "torchrun*.log",
+        "config*.yaml",
+        "config*.yml",
+        "*.sh",
+        "env*.txt",
+        "*_ascend_pt/",
+        "op_statistic.csv",
+        "communication.json",
+        "*.trace.json.gz",
+        "collection_manifest.json",
+        "trace.txt",
+        "trace_stats/",
+        "trace_overrun.txt",
+        "npu_smi_info*.txt"
+      ],
+      "requestedBy": [
+        "T01",
+        "T02",
+        "reviewer"
+      ],
+      "status": "requested",
+      "requestedAt": "2026-12-18T04:35:00.863Z",
+      "updatedAt": "2026-12-18T04:38:14.580Z",
+      "resolvedAt": null,
+      "resolutionNote": null,
+      "foundAt": null
+    },
+    {
+      "id": "M003",
+      "key": "两侧运行配置对齐信息模型/batch/序列长度/tpep切分/worldsize/step类型",
+      "name": "两侧运行配置对齐信息（模型/batch/序列长度/TP-EP 切分/world size/step 类型）",
+      "priority": "P1",
+      "reason": "本产物显示 NPU 更快，与用户线索相反；必须先确认是否同一工作量，否则“快 31%”与“慢”的结论都不可用。",
+      "hypothesis": "用户所述“NPU 更慢”与本比对不是同一场景",
+      "howToCollect": "由用户或主控确认：两侧模型配置、global batch、seq len、TP/EP/PP 切分、world size、采集 step 类型（是否含 optimizer step）。",
+      "alternatives": [
+        "本次 GPU trace 中的 GEMM shape（a[16384x1024]、grouped_gemm a[162944x1024] num_groups 128）可作为间接证据"
+      ],
+      "dataKinds": [
+        "env-info"
+      ],
+      "namePatterns": [],
+      "requestedBy": [
+        "T01"
+      ],
+      "status": "requested",
+      "requestedAt": "2026-12-18T04:35:00.864Z",
+      "updatedAt": "2026-12-18T04:35:00.864Z",
+      "resolvedAt": null,
+      "resolutionNote": null,
+      "foundAt": null
+    }
+  ],
+  "timeline": [
+    {
+      "time": "2026-12-18T04:23:39.463Z",
+      "type": "case",
+      "title": "建立诊断任务",
+      "detail": "同一模型的 NPU 训练比 GPU 慢，帮我分析为什么。GPU/NPU 算子比对结果：D:\\harness\\…[已截断]"
+    },
+    {
+      "time": "2026-12-18T04:23:39.756Z",
+      "type": "round",
+      "title": "第 1 轮开始",
+      "detail": "定位该模型在 NPU 上训练相对 H20 GPU 更慢的主要性能瓶颈，并给出可验证的根因。"
+    },
+    {
+      "time": "2026-12-18T04:26:35.565Z",
+      "type": "missing",
+      "title": "需要补充：与 GPU/NPU 比对同一次训练窗口的 NPU Host/Prof 时间映射",
+      "detail": "P1 · 自动识别的比对产物时间范围为 2026-11-09，而 Host 包为 2026-11-23；若无法证明是同一 run、step 和进程窗口，Host 证据只能作为旁证，不能直接归因于已有算子差异。"
+    },
+    {
+      "time": "2026-12-18T04:26:36.332Z",
+      "type": "task",
+      "title": "Host 性能分析 Agent 开始",
+      "detail": "T02 · cpu-host-performance · 判断 NPU 训练是否受到 CPU 频率、调度等待、NUMA/亲和性、IRQ、Python GIL、DataLoader、ACL/HCCL 线程或 Host/Device overlap 影响，并量化可归因于业务 Rank 的等待、抢占和跨 NUMA 开销。"
+    },
+    {
+      "time": "2026-12-18T04:26:36.355Z",
+      "type": "task",
+      "title": "GPU/NPU 算子比对 Agent 开始",
+      "detail": "T01 · prof-compare · 解析现有比对产物，按端到端、Host API、Device kernel、算子、通信和内存维度分解 NPU 相对 H20 的耗时增量，定位贡献最大的算子或阶段，并识别未匹配、异名、拆核或形状/精度不一致造成的伪差异。"
+    },
+    {
+      "time": "2026-12-18T04:34:29.563Z",
+      "type": "task",
+      "title": "GPU/NPU 算子比对 Agent 已完成",
+      "detail": "T01 · 用时 7 min 53 s"
+    },
+    {
+      "time": "2026-12-18T04:35:00.784Z",
+      "type": "task",
+      "title": "Host 性能分析 Agent 部分完成",
+      "detail": "T02 · 用时 8 min 24 s"
+    },
+    {
+      "time": "2026-12-18T04:35:00.863Z",
+      "type": "missing",
+      "title": "需要补充：两侧原始 Prof（NPU *_ascend_pt 目录 + GPU *.pt.trace.json）",
+      "detail": "P0 · 比对产物中 GPU device 时间仅 54.3% 归属到算子、NPU 算子表存在 282.5 ms 重复，且无 KernelCompare/单次执行明细；要确认 swiglu bwd 9.49× 是否为形状/精度差异，必须看原始 kernel 明细与张量签名。"
+    },
+    {
+      "time": "2026-12-18T04:35:00.864Z",
+      "type": "missing",
+      "title": "需要补充：两侧运行配置对齐信息（模型/batch/序列长度/TP-EP 切分/world size/step 类型）",
+      "detail": "P1 · 本产物显示 NPU 更快，与用户线索相反；必须先确认是否同一工作量，否则“快 31%”与“慢”的结论都不可用。"
+    },
+    {
+      "time": "2026-12-18T04:38:14.583Z",
+      "type": "round",
+      "title": "第 1 轮结束",
+      "detail": "waiting_for_data"
+    }
+  ],
+  "stats": {
+    "rounds": 1,
+    "tasksRun": 2,
+    "subagents": 2,
+    "tokens": {
+      "inputTokens": 276301,
+      "outputTokens": 107253,
+      "cacheReadTokens": 3777052,
+      "cacheWriteTokens": 0
+    },
+    "engineLlmCalls": 3,
+    "noEvidenceStreak": 0
+  }
+}

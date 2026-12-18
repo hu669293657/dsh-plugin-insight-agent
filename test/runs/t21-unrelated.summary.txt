@@ -1,0 +1,4 @@
+﻿=== t21-unrelated exit=0 elapsed=7s session=session-408828cc-411f-4992-acd4-57496f05cb98 ===
+tools: 
+stderr: [insight][warn] [insight] 当前 DSH 未提供 connection.rpc，插件 Web UI 的数据通道不可用（工具与诊断功能不受影响）
+final: 二分查找是一种在**有序**序列中每次与中间元素比较、从而将搜索范围缩小一半的查找算法，时间复杂度为 O(log n)。

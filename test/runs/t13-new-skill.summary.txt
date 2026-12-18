@@ -1,0 +1,29 @@
+﻿=== t13-new-skill exit=0 elapsed=12s session=session-af2792c8-eb21-4ab4-914a-2f5946caef6f ===
+tools:  {"action":"list"} |  {"action":"refresh"}
+stderr: [insight][warn] [insight] 当前 DSH 未提供 connection.rpc，插件 Web UI 的数据通道不可用（工具与诊断功能不受影响）
+final: 两个调用均已完成，结果如下。
+
+## 1. `insight_skills(action=list)` — 列出已识别 Skill
+
+**Skill 根目录**：`D:\dsh-plugin`；`D:\dsh-insight-data-test\skills`
+
+**数量**：共识别 **8 个**（可用 8，启用 8，冲突 0，失败 0）
+
+**名称列表**（按返回顺序）：
+
+| # | Skill 名称 | 状态 | 用途简述 |
+|---|---|---|---|
+| 1 | `ascend-dump-analyzer` | ok | 昇腾环境采集/dump 分析、多环境配置漂移比对、版本配套核对 |
+| 2 | `cluster-analysis` | ok | 单份昇腾卡级 Prof / cluster_analysis_output 分析，生成 performance_report.html |
+| 3 | `cluster-compare` | ok | 两集群/多卡 Prof 集群级比对，定位性能差异与劣化 |
+| 4 | `cpu-host-performance` | ok | Linux Host/CPU 侧高性能模式、频率、绑核、GIL 等瓶颈诊断 |
+| 5 | `ibmc-analyzer` | ok | 华为 iBMC 一键收集/带外日志的硬件健康诊断 |
+| 6 | `issue-analyzer` | ok | 昇腾现网故障日志取证分析（plog/slog/host/device/dmesg 等） |
+| 7 | `prof-compare` | ok | 两份单卡 Prof 比对（GPU JSON trace / NPU DB / 文本导出） |
+| 8 | `demo-skill` | ok | 演示用：分析演示数据目录并输出摘要 |
+
+## 2. `insight_skills(action=refresh)` — 刷新结果
+
+**刷新完成**：新增 **0**，修改 **0**，删除 **0**，未变 **8**
+
+即刷新后 Skill 集合与刷新前完全一致，仍为上述 8 个，无新增/变更/删除，也没有加载失败或命名冲突。

@@ -1,0 +1,4003 @@
+{
+  "generatedAt": "2026-12-18T10:47:24+08:00",
+  "root": "D:\\dsh-plugin",
+  "skillCount": 7,
+  "notes": [
+    "Read-only inventory; no skill script was executed and no file under root was modified.",
+    "Paths use Windows separators; fileCount/totalBytes exclude node_modules/.git/__pycache__. Pre-existing __pycache__ directories exist in 5 skills and are reported under stats.excluded.",
+    "ascend-compatibility.json (2,766,312 bytes) was not read; only name and size are recorded."
+  ],
+  "skills": [
+    {
+      "name": "ascend-dump-analyzer",
+      "dir": "D:\\dsh-plugin\\ascend-dump-analyzer",
+      "skillMd": {
+        "path": "D:\\dsh-plugin\\ascend-dump-analyzer\\SKILL.md",
+        "bytes": 6885,
+        "sha256": "BA28BD503D1DB3C3B4D615CD8A0B60C13E7CF2BC85405846498E838A88709A0E",
+        "lineCount": 52,
+        "frontmatter": {
+          "name": "ascend-dump-analyzer",
+          "description": "用于 Ascend 昇腾服务器环境采集、dump/预检信息分析、多环境配置漂移比对，以及核对已安装或拟部署的硬件、Ascend HDK、CANN、TorchNPU、训练和推理组件版本配套。也用于用户明确指定本 skill 后提供的 .json、.log、.txt 或目录。一般现网故障日志取证用 issue-analyzer，Prof 性能分析用 cluster-analysis，BMC 硬件健康诊断用 ibmc-analyzer。"
+        },
+        "frontmatterKeys": [
+          "name",
+          "description"
+        ],
+        "headings": [
+          {
+            "line": 6,
+            "level": 1,
+            "text": "Ascend 环境分析器"
+          },
+          {
+            "line": 12,
+            "level": 2,
+            "text": "分析与交付"
+          },
+          {
+            "line": 24,
+            "level": 2,
+            "text": "环境采集"
+          },
+          {
+            "line": 38,
+            "level": 2,
+            "text": "多份比对取证"
+          },
+          {
+            "line": 46,
+            "level": 2,
+            "text": "判定规则"
+          }
+        ]
+      },
+      "description": "用于 Ascend 昇腾服务器环境采集、dump/预检信息分析、多环境配置漂移比对，以及核对已安装或拟部署的硬件、Ascend HDK、CANN、TorchNPU、训练和推理组件版本配套。也用于用户明确指定本 skill 后提供的 .json、.log、.txt 或目录。一般现网故障日志取证用 issue-analyzer，Prof 性能分析用 cluster-analysis，BMC 硬件健康诊断用 ibmc-analyzer。",
+      "applicableScenarios": [
+        "采集昇腾训练与推理环境快照（msprechecker_dump.py），分析单份 dump 或比对多份 dump 的配置漂移（SKILL.md L8）。",
+        "对已安装或拟部署的硬件、Ascend HDK、CANN、TorchNPU、训练/推理组件做离线版本配套核对，或查下载选项、硬件与安装包条目（SKILL.md L3、L10）。",
+        "用户明确指定本 skill 后提供的 .json、.log、.txt 或目录；含 JSON 的 .log/.txt 按内容识别为 dump（SKILL.md L3、L16）。",
+        "非 dump 的故障日志只提取其中可核实的环境事实，并标明覆盖范围（SKILL.md L16）。"
+      ],
+      "notFor": [
+        "现网故障日志取证 → issue-analyzer（SKILL.md L3）。",
+        "Prof 性能分析 → cluster-analysis（SKILL.md L3）。",
+        "BMC 硬件健康诊断 → ibmc-analyzer（SKILL.md L3）。"
+      ],
+      "triggerConditions": [
+        "用户给出 msprechecker dump / 预检 JSON、环境快照，或要求采集昇腾环境。",
+        "用户要求比对两个或多个环境的配置漂移。",
+        "用户要求核对版本配套（硬件/HDK/CANN/TorchNPU/vLLM Ascend/MindSpeed/MindIE）或查固件驱动下载选项。",
+        "用户明确点名 ascend-dump-analyzer 并提供 .json/.log/.txt 或目录。"
+      ],
+      "triggerWords": [
+        "dump",
+        "msprechecker",
+        "预检",
+        "环境采集",
+        "环境快照",
+        "配置漂移",
+        "版本配套",
+        "Ascend 组件",
+        "HDK",
+        "CANN",
+        "TorchNPU",
+        "vllm_ascend",
+        "MindSpeed",
+        "MindIE",
+        "固件驱动下载",
+        "ascend-dump-analyzer"
+      ],
+      "inputs": {
+        "dataTypes": [
+          "msprechecker_dump.py / msprechecker dump 生成的 dump JSON（schema 1.2，向下兼容 1.1）",
+          "包含 JSON 的 .log / .txt 文本",
+          "含一个或多个候选 dump 的目录",
+          "版本清单 inventory.json（仅版本核对分支）"
+        ],
+        "required": [
+          "单份分析：一份有效 dump（文件或目录）。",
+          "多份比对：两份或更多有效 dump；明确请求比对但输入不足时仍使用比对模板（SKILL.md L16）。",
+          "版本清单分支：UTF-8 JSON 清单（hardware / versions / checks 等，references/compatibility_inventory.md L14-36）。"
+        ],
+        "optional": [
+          "业务场景 --scene torch|vllm|mindspeed|modelink|mindie|auto（version_compatibility.md L10）。",
+          "补充观测 --observed <证据.json>、范围 --scope <范围.json>。",
+          "清单模式 --mode download、--reference \"关键词\"、--output <结果.json>。",
+          "用户指定的输出目录（否则遵守工作区产物约定，通常 outputs/）。"
+        ]
+      },
+      "outputs": {
+        "files": [
+          "ascend_analysis_<时间戳>.html（单份，模板 references/template_single_dump.html）",
+          "ascend_comparison_<时间戳>.html（比对，模板 references/template_comparison.html）；同名加序号（SKILL.md L20）",
+          "与 HTML 同名的 Markdown 摘要（一行总体结论 + 最多五条发现 + 下一步，SKILL.md L19）",
+          "工作文件：slots.json、compatibility.json、diff.json、inventory.json"
+        ],
+        "reports": [
+          "模板 HTML 完整报告（页首/总览/Ascend 组件卡片/未采集项/差异表）",
+          "Markdown 摘要（详细差异、版本清单和原始数据留在 HTML）",
+          "compare_dumps.py 的终端文本 / 简易 HTML / JSON 差异（仅取证，不替代完整报告）"
+        ],
+        "directories": [
+          "用户指定输出目录，否则工作区 outputs/（SKILL.md L20）"
+        ]
+      },
+      "workflow": [
+        "1. 识别输入与模式：按内容识别 dump（含 JSON 的 .log/.txt），选单份或比对模板；多候选时记录候选与实际读取范围（SKILL.md L16）。",
+        "2. 分析证据和版本配套：按 references/dump_format.md 核对采集状态；每份有效 dump 运行 check_compatibility.py 离线检查并解读发布基线与 catalog.checks；比对时逐份核对同一角色及范围（SKILL.md L17）。",
+        "3. 按模板填写完整 HTML：按 references/report_templates.md 用脱敏槽位 slots.json 填充；缺失/未读取/采集失败/权限限制统一写入「未采集项」；「Ascend 组件」生成可点击版本卡片与最少改动推荐（SKILL.md L18）。",
+        "4. 另写简短 Markdown：与 HTML 同名（SKILL.md L19）。",
+        "5. 核验并交付：render_report.py --check 核对导航、必需内容、脱敏和摘要结论；交付 HTML 与 Markdown 两个真实链接（SKILL.md L20）。",
+        "采集分支：把 msprechecker_dump.py 复制到目标 Linux 服务器执行（SKILL.md L26-36）。",
+        "多份比对取证：compare_dumps.py 生成 diff.json（SKILL.md L40-44）。"
+      ],
+      "scripts": [
+        {
+          "path": "references/msprechecker_dump.py",
+          "bytes": 111853,
+          "purpose": "独立环境信息采集脚本（从 msprechecker 提取的 dump 功能）：系统、环境、Ascend 组件、配置、网络拓扑、权重哈希等，输出 JSON 快照。",
+          "interpreter": "python3（Python 3 标准库）",
+          "invocation": "python3 msprechecker_dump.py --filter --no-probes --target launcher=1234 --target worker-0=2345 -o snapshot.json；可选 --rank-table-path <路径> --scene mindie|vllm、--mies-config-path、--user-config-path、--mindie-env-path、--weight-dir、--chunk-size、--output-path；其余见 --help",
+          "environment": "目标 Linux 昇腾服务器；依赖目标机系统工具与昇腾工具（npu-smi、hccn_tool、numactl、cpupower、lshw 等）及访问权限；psutil 可选（L570-578 try/except ImportError）；pwd/grp 仅 Linux（L1290-1294）；importlib.metadata 需 Python 3.8+（L2139）。可单独复制单文件分发。"
+        },
+        {
+          "path": "references/compare_dumps.py",
+          "bytes": 35956,
+          "purpose": "2 个或多个 dump JSON 的差异比对，输出终端文本 / HTML / JSON；递归扁平化、section 感知、差异分类（system/ascend/env/config/network/weight/other）。",
+          "interpreter": "python3",
+          "invocation": "python3 \"<SKILL_DIR>/references/compare_dumps.py\" \"env1.json\" \"env2.json\" --json \"<WORK_DIR>/diff.json\"；另有 --html report.html、--text",
+          "environment": "仅标准库；按 requested_files/files/skipped_files/status 核对覆盖（SKILL.md L44）。"
+        },
+        {
+          "path": "references/check_compatibility.py",
+          "bytes": 19257,
+          "purpose": "根据有来源的配套矩阵检查已采集或拟部署的版本，输出 status/reason/evidence/missing。",
+          "interpreter": "python3",
+          "invocation": "python3 \"<SKILL_DIR>/references/check_compatibility.py\" \"<dump.json>\" --scene auto --output \"<WORK_DIR>/compatibility.json\"；或 --inventory <清单.json|->、--reference \"关键词\"、--observed <证据.json>、--scope <范围.json>、--output <结果.json>",
+          "environment": "标准库；同目录导入 compatibility_catalog（references/ 必须完整）。"
+        },
+        {
+          "path": "references/compatibility_catalog.py",
+          "bytes": 16031,
+          "purpose": "读取随 skill 分发的版本配套知识快照 ascend-compatibility.json（schema_version 1）并提供查询。",
+          "interpreter": "python3（被 check_compatibility.py / render_compatibility.py 导入）",
+          "invocation": "作为模块导入，无独立 CLI",
+          "environment": "标准库；依赖同目录 ascend-compatibility.json（2.7 MB）。"
+        },
+        {
+          "path": "references/render_compatibility.py",
+          "bytes": 7277,
+          "purpose": "从已审核的版本证据渲染「Ascend 组件」版本卡片、偏离清单与最少改动建议（LABELS）。",
+          "interpreter": "python3（被 render_report.py 导入）",
+          "invocation": "作为模块导入；读取同目录 compatibility_lookup.html 作为 COMPATIBILITY_LOOKUP 片段（L158）",
+          "environment": "标准库；依赖同目录 check_compatibility.py。"
+        },
+        {
+          "path": "references/render_report.py",
+          "bytes": 8146,
+          "purpose": "模板渲染器：用 slots.json 填充单份/比对 HTML 模板并做 --check 核验（必需区块、导航、安全链接、脱敏）。",
+          "interpreter": "python3（Windows 可用 python，report_templates.md L49）",
+          "invocation": "python3 \"<SKILL_DIR>/references/render_report.py\" --template single|comparison --slots \"<WORK_DIR>/slots.json\" --output \"<OUTPUT_DIR>/ascend_analysis_时间戳.html\" [--check]；--list-slots 列出所需键",
+          "environment": "标准库；依赖同目录 render_compatibility.py、两个 HTML 模板与 compatibility_lookup.html。"
+        }
+      ],
+      "pythonDependencies": {
+        "requirementsTxt": [],
+        "requirementsTxtNote": "目录内没有 requirements.txt / pyproject.toml / setup.py。",
+        "thirdParty": [
+          "psutil（可选，仅 msprechecker_dump.py 的 _check_psutil 中 try import，缺失时跳过）"
+        ],
+        "stdlibOnly": true,
+        "notes": "全部脚本仅用 Python 3 标准库（os/re/sys/json/stat/time/shutil/hashlib/shlex/socket/platform/subprocess/ipaddress/posixpath/threading/argparse/enum/dataclasses/typing/concurrent.futures）；msprechecker_dump.py 使用 ThreadPoolExecutor/ProcessPoolExecutor；pwd、grp 仅 Linux 可用。"
+      },
+      "references": [
+        {
+          "path": "references/dump_format.md",
+          "bytes": 17888,
+          "purpose": "dump JSON 字段参考（schema 1.2 新增项、顶层结构）。"
+        },
+        {
+          "path": "references/version_compatibility.md",
+          "bytes": 6316,
+          "purpose": "版本配套检查规则与口径（每份 dump 的检查命令、各场景口径、数据来源）。"
+        },
+        {
+          "path": "references/report_templates.md",
+          "bytes": 6003,
+          "purpose": "HTML 模板填充与核验指南（槽位类型、必需区块、渲染与 --check）。"
+        },
+        {
+          "path": "references/compatibility_inventory.md",
+          "bytes": 3786,
+          "purpose": "版本清单与参考资料查询（inventory 字段、状态含义、--reference）。"
+        },
+        {
+          "path": "references/compatibility_matrix.json",
+          "bytes": 25263,
+          "purpose": "业务基线矩阵（历史版本、发布基线、最少改动计算）及其来源链接。"
+        },
+        {
+          "path": "references/ascend-compatibility.json",
+          "bytes": 2766312,
+          "purpose": "版本配套知识快照 ascend-compatibility 1.0.0（2026-11-23）；超大文件，仅记录名称与大小，未读取内容。"
+        }
+      ],
+      "assets": [
+        {
+          "path": "references/template_single_dump.html",
+          "bytes": 34628,
+          "purpose": "单份环境分析 HTML 模板（槽位 {{NAME}} / {{{NAME}}}）。"
+        },
+        {
+          "path": "references/template_comparison.html",
+          "bytes": 28767,
+          "purpose": "多份环境比对 HTML 模板。"
+        },
+        {
+          "path": "references/compatibility_lookup.html",
+          "bytes": 4147,
+          "purpose": "版本卡片弹窗的样式/脚本片段，由 render_compatibility.py 注入 COMPATIBILITY_LOOKUP。"
+        },
+        {
+          "path": "README.md",
+          "bytes": 1761,
+          "purpose": "分享与使用说明、输出概览。"
+        }
+      ],
+      "reportTemplates": [
+        {
+          "path": "references/template_single_dump.html",
+          "type": "html",
+          "purpose": "单份报告模板（必须直接使用，SKILL.md L14）。"
+        },
+        {
+          "path": "references/template_comparison.html",
+          "type": "html",
+          "purpose": "比对报告模板（必须直接使用）。"
+        },
+        {
+          "path": "references/compatibility_lookup.html",
+          "type": "html",
+          "purpose": "版本卡片交互片段。"
+        },
+        {
+          "path": "(无独立 Markdown 模板)",
+          "type": "markdown",
+          "purpose": "Markdown 摘要由 agent 按 SKILL.md L19 的结构撰写（一行结论 + ≤5 条发现 + 下一步）。"
+        }
+      ],
+      "relations": {
+        "notFor": [
+          {
+            "skill": "issue-analyzer",
+            "reason": "现网故障日志取证用 issue-analyzer（SKILL.md L3）。"
+          },
+          {
+            "skill": "cluster-analysis",
+            "reason": "Prof 性能分析用 cluster-analysis（SKILL.md L3）。"
+          },
+          {
+            "skill": "ibmc-analyzer",
+            "reason": "BMC 硬件健康诊断用 ibmc-analyzer（SKILL.md L3）。"
+          }
+        ],
+        "prerequisites": [],
+        "successors": [],
+        "related": [
+          {
+            "skill": "cpu-host-performance",
+            "reason": "其 cpu_trace_collect.sh 内嵌同一份 msprechecker_dump.py，产出的 msprechecker_dumped.json 可交给本 skill（cpu SKILL.md L77；scripts/update_ascend_dump_bundle.py L10 读取兄弟目录 ascend-dump-analyzer/references/msprechecker_dump.py）。"
+          },
+          {
+            "skill": "issue-analyzer",
+            "reason": "issue-analyzer 在版本类问题上联动本 skill 取环境佐证（issue SKILL.md L133）。"
+          }
+        ]
+      },
+      "preconditions": [
+        "dump 由 msprechecker_dump.py 或 msprechecker dump 生成（_meta.schema_version 1.2 / 1.1）。",
+        "采集分支需要目标 Linux 服务器、Python 3 和相应系统/昇腾工具与权限。",
+        "references/ 目录必须完整（脚本互相导入同目录模块与模板）。",
+        "输出目录可写；完整报告必须直接使用 references 下的 HTML 模板（SKILL.md L14）。",
+        "填模板前先脱敏（敏感值用 ***MASKED***，SKILL.md L52）。"
+      ],
+      "risks": [
+        "采集脚本在目标机执行大量系统命令与探测：npu-smi、hccn_tool、numactl、cpupower、lshw、ICMP/TCP/NPU ping（--no-probes 关闭探测）、读 /proc 与配置、--weight-dir 计算权重 SHA-256（高 IO）。",
+        "采集使用 ThreadPoolExecutor/ProcessPoolExecutor 并发，可能给目标机带来短时负载。",
+        "dump、配置、路径和命令回显含敏感信息，分享前必须脱敏（SKILL.md L33、L52）。",
+        "分析侧只写工作/输出目录（slots.json、HTML、Markdown、diff.json），不修改输入 dump。",
+        "render_report.py --check 为只读核验；无删除、安装依赖或系统修改操作。",
+        "rank table 场景会触发网络查询（SKILL.md L35）。"
+      ],
+      "standalone": {
+        "supported": true,
+        "notes": "分享整个 ascend-dump-analyzer/ 目录即可，保留 SKILL.md 与 references/ 中的脚本、字段说明及 HTML 模板；仓库的 tests/ascend-dump-analyzer/ 是维护者回归测试，使用或部署时无需分发（README L7）。只需在 Linux 服务器采集时可单独复制 references/msprechecker_dump.py。"
+      },
+      "parallel": {
+        "suitable": true,
+        "notes": "分析侧轻量（JSON 解析 + 版本规则 + 模板渲染），多份 dump 的检查与渲染可并行。同一目标机不要并发运行多个 msprechecker_dump.py（探测、权重哈希 IO 与进程快照会互相干扰）。"
+      },
+      "failureHandling": [
+        "采集状态优先：查 _meta.collection / _meta.status；旧 dump 缺采集状态时标 UNKNOWN；FAIL 需同时有适用要求和违背证据；N/A 表示场景不适用（SKILL.md L48）。",
+        "版本读取失败或为空记 UNKNOWN；配套结论须有适用的官方矩阵或用户依据（SKILL.md L49）。",
+        "关键变量未设、空值、未设、脱敏、缺失证据分别标记；PID/启动时间/瞬时计数差异与配置漂移分开（SKILL.md L50）。",
+        "高性能模式探测失败不能证明 CPU 策略不合适（SKILL.md L51）。",
+        "渲染报错时按同一模板修正槽位；只能手工渲染时也使用同一模板并核验；所有允许位置均无法写入时如实报告阻塞（SKILL.md L20）。",
+        "compare_dumps.py 容错：单个文件解析失败不影响其他文件（脚本 docstring L13）。"
+      ],
+      "stats": {
+        "fileCount": 17,
+        "totalBytes": 3100276,
+        "subdirectories": [
+          "references"
+        ],
+        "excludedDirNames": [
+          ".git",
+          "__pycache__",
+          "node_modules"
+        ],
+        "excluded": {
+          "dirCount": 1,
+          "dirs": [
+            "references/__pycache__"
+          ],
+          "fileCount": 4,
+          "bytes": 254489,
+          "note": "Pre-existing cache directories (all dated 2026-11-05..2026-11-30, before this read-only survey); excluded from fileCount/totalBytes."
+        },
+        "files": [
+          {
+            "path": "README.md",
+            "bytes": 1761
+          },
+          {
+            "path": "SKILL.md",
+            "bytes": 6885
+          },
+          {
+            "path": "references/ascend-compatibility.json",
+            "bytes": 2766312
+          },
+          {
+            "path": "references/check_compatibility.py",
+            "bytes": 19257
+          },
+          {
+            "path": "references/compare_dumps.py",
+            "bytes": 35956
+          },
+          {
+            "path": "references/compatibility_catalog.py",
+            "bytes": 16031
+          },
+          {
+            "path": "references/compatibility_inventory.md",
+            "bytes": 3786
+          },
+          {
+            "path": "references/compatibility_lookup.html",
+            "bytes": 4147
+          },
+          {
+            "path": "references/compatibility_matrix.json",
+            "bytes": 25263
+          },
+          {
+            "path": "references/dump_format.md",
+            "bytes": 17888
+          },
+          {
+            "path": "references/msprechecker_dump.py",
+            "bytes": 111853
+          },
+          {
+            "path": "references/render_compatibility.py",
+            "bytes": 7277
+          },
+          {
+            "path": "references/render_report.py",
+            "bytes": 8146
+          },
+          {
+            "path": "references/report_templates.md",
+            "bytes": 6003
+          },
+          {
+            "path": "references/template_comparison.html",
+            "bytes": 28767
+          },
+          {
+            "path": "references/template_single_dump.html",
+            "bytes": 34628
+          },
+          {
+            "path": "references/version_compatibility.md",
+            "bytes": 6316
+          }
+        ]
+      }
+    },
+    {
+      "name": "cluster-analysis",
+      "dir": "D:\\dsh-plugin\\cluster-analysis",
+      "skillMd": {
+        "path": "D:\\dsh-plugin\\cluster-analysis\\SKILL.md",
+        "bytes": 6489,
+        "sha256": "D79C8DB5160F44F921F64ADC0DFD353A3175A79FD10FE03EDD64F0642E59D66F",
+        "lineCount": 52,
+        "frontmatter": {
+          "name": "cluster-analysis",
+          "description": "分析单份昇腾（Ascend）NPU 卡级 Prof 或已有 cluster_analysis_output，生成 performance_report.html。适用于单卡或多卡性能分析、慢卡或慢算子定位、通信诊断、Advisor 和同次采集内的双卡比对。两份集群采集的对比使用 cluster-compare，故障日志排查使用 issue-analyzer，Host 系统级瓶颈诊断使用 cpu-host-performance。"
+        },
+        "frontmatterKeys": [
+          "name",
+          "description"
+        ],
+        "headings": [
+          {
+            "line": 6,
+            "level": 1,
+            "text": "昇腾 NPU 训练性能分析技能（cluster-analysis）"
+          },
+          {
+            "line": 18,
+            "level": 2,
+            "text": "必读入口"
+          },
+          {
+            "line": 27,
+            "level": 2,
+            "text": "能力速览"
+          },
+          {
+            "line": 40,
+            "level": 2,
+            "text": "参考文档索引"
+          }
+        ]
+      },
+      "description": "分析单份昇腾（Ascend）NPU 卡级 Prof 或已有 cluster_analysis_output，生成 performance_report.html。适用于单卡或多卡性能分析、慢卡或慢算子定位、通信诊断、Advisor 和同次采集内的双卡比对。两份集群采集的对比使用 cluster-compare，故障日志排查使用 issue-analyzer，Host 系统级瓶颈诊断使用 cpu-host-performance。",
+      "applicableScenarios": [
+        "分析单份昇腾（Ascend）NPU 卡级 Prof 或已有 cluster_analysis_output，生成 performance_report.html（SKILL.md L3）。",
+        "单卡或多卡性能分析、慢卡或慢算子定位、通信诊断、Advisor、同次采集内的双卡比对（SKILL.md L3、L29-38）。",
+        "TEXT 导出缺失时经 DB 适配层读取 analysis.db / 主 DB（SKILL.md L8、L30）。",
+        "无有效分步标识时把整个 prof 按每卡一个汇总 step（prof）分析（SKILL.md L8；references/whole_prof_step.md）。",
+        "纯集群输出、集群输出随附部分卡级 Prof、全量卡级 Prof 都用同一 P7 模板出报（SKILL.md L12）。"
+      ],
+      "notFor": [
+        "两份集群采集的对比 → cluster-compare（SKILL.md L3）。",
+        "故障日志排查 → issue-analyzer（SKILL.md L3）。",
+        "Host 系统级瓶颈诊断 → cpu-host-performance（SKILL.md L3）。"
+      ],
+      "triggerConditions": [
+        "用户给出一个 Prof 数据目录（单卡目录或多卡根目录）或 cluster_analysis_output，要求性能分析/报告。",
+        "用户要求 Advisor 诊断、慢卡/慢算子定位、通信诊断、泳道算子统计或同次采集内两卡比对。",
+        "用户要求 run_workflow.py 一键全流程分析。"
+      ],
+      "triggerWords": [
+        "Prof",
+        "profiling",
+        "性能分析",
+        "慢卡",
+        "慢算子",
+        "通信诊断",
+        "advisor",
+        "专家建议",
+        "泳道",
+        "swimlane",
+        "performance_report.html",
+        "cluster_analysis_output",
+        "cluster-analysis",
+        "NPU 训练性能",
+        "MoE 负载",
+        "MFU",
+        "free_analysis"
+      ],
+      "inputs": {
+        "dataTypes": [
+          "卡级 Prof 目录（PROF_* 或任意直接包含 ASCEND_PROFILER_OUTPUT 的目录）",
+          "ASCEND_PROFILER_OUTPUT 内的 PyTorch DB（ascend_pytorch_profiler_0.db）、MindSpore DB（ascend_mindspore_profiler_0.db）、MindStudio Insight DB（mindstudio_insight_data.db）",
+          "TEXT 导出：step_trace_time.csv、api_statistic.csv、kernel_details.csv、op_statistic.csv、communication*.json、trace_view.json（Chrome Trace）",
+          "DB-only：rank 级 analysis.db（StepTraceTime / CommAnalyzer*）与主 DB（RANK_DEVICE_MAP / HOST_INFO / SESSION_TIME_INFO）",
+          "已有集群输出件 cluster_analysis_output（cluster_analysis.db / cluster.db / cluster_step_trace_time.csv）"
+        ],
+        "required": [
+          "Prof 采集数据目录（单卡为一个卡目录，多卡为包含多个卡目录的数据根目录），或已有 cluster_analysis_output（README L42-44）。"
+        ],
+        "optional": [
+          "已有 cluster_analysis_output（放在数据根目录下自动复用，README L43）。",
+          "标杆性能数据（cluster_time_compare_summary 的 --bp 场景，README L44）。",
+          "run_workflow.py 参数：--output-dir、--top-num、--base-rank/--compare-rank、--report-mode、--skip-recipes/--skip-compare/--skip-swimlane/--skip-report、--force、--no-native、--timeout、--recipe-timeout。"
+        ]
+      },
+      "outputs": {
+        "files": [
+          "cluster_analysis_mw/performance_report.html（P7 最终总报告）",
+          "cluster_analysis_mw/detect_result.json、analysis_scope_cache.json、workflow_status.json、workflow_cache.json",
+          "cluster_analysis_mw/advisor/advisor.md + advisor.json",
+          "cluster_analysis_mw/compare/performance_comparison_result_{max}_{min}.xlsx + compare_analysis_result.json + CSV 镜像",
+          "cluster_analysis_mw/reports/compare_analysis_report.html + compare_analysis_result.json + chinese_xlsx/",
+          "cluster_analysis_mw/swimlane/swimlane_rank{N}.md/.json + swimlane_compare.md",
+          "cluster_analysis_mw/insight_bottlenecks.json / .md / .html（P6a 定位证据与附加摘要）",
+          "cluster_analysis_output/cluster_analysis.db（8 张基表）、recipes/<recipe_name>/*.csv、recipes_summary.md/.json（多卡缺失时生成）",
+          "cluster_summary/recipes/<name>/*.csv、cluster_summary/recipes_summary.{md,json}（已有集群输出时）",
+          "cluster_analysis_mw/_history/<时间戳>/（--force 或缓存失效时保存的旧中间件）"
+        ],
+        "reports": [
+          "performance_report.html：信息概览在前、结论建议随后、左侧固定导航、分区可折叠默认展开、嵌入 prof-compare 子报告（SKILL.md L36-38）。",
+          "advisor.md：总体判定 + 按优先级排序的调优建议（多卡为全卡聚合）。",
+          "insight_bottlenecks.{json,md,html}：附加定位摘要，不能代替总报告（SKILL.md L16）。",
+          "compare_analysis_report.html + 中文 xlsx：双卡比对子报告。"
+        ],
+        "directories": [
+          "<数据根目录>/cluster_analysis_mw/（run_workflow 默认中间件与报告目录）",
+          "<数据根目录>/cluster_analysis_output/（多卡且缺失时生成，与各卡目录同级）",
+          "<中间件>/cluster_summary/（已有集群输出的派生明细）",
+          "<中间件>/_history/（旧中间件）"
+        ]
+      },
+      "workflow": [
+        "执行任何分析前必须先完整阅读 references/pipeline.md（SSOT，SKILL.md L18-25）。",
+        "P0 detect：detect_prof.py 判定 single / cluster / cluster_output_only，输出 detect_result.json 与逐卡 db 能力清单（pipeline.md L32-40）。",
+        "P1 advisor：原生 msprof-analyze advisor all 仅留档，始终运行 advisor_fallback.py 归一化 advisor.md/json（pipeline.md L42-47）。",
+        "P2 cluster：优先复用已有集群输出；缺失时原生 msprof-analyze cluster analysis 或 cluster_fallback.py 生成 cluster_analysis_output（pipeline.md L49-55）。",
+        "P3 recipes：recipe_fallback.py 全量执行五大类 23 正式 + 1 扩展 recipe，输出能力矩阵（pipeline.md L57-64）。",
+        "P4 compare：自动选通信占比最小/最大两卡（或 --base-rank/--compare-rank），原生优先，失败回退 compare_fallback.py（pipeline.md L66-73）。",
+        "P5 prof-compare 子报告：vendor_bridge.py compare 调用内置 scripts/prof_compare/（pipeline.md L75-83）。",
+        "P6 swimlane：swimlane_analyzer.py 逐卡流式解析 trace_view.json / kernel_details.csv（pipeline.md L85-91）。",
+        "P6a Insight 瓶颈定位：insight_locator.py 只读卡级证据，输出通信/计算/Free 各最多三条（pipeline.md L93-99）。",
+        "P7 report：report_generator.py 生成 performance_report.html（pipeline.md L101-107）。",
+        "并行波次：Wave 0 主 agent P0；Wave 1 三个子 agent（P1/P2/P4）；Wave 2（P3/P5/P6）；Wave 3 P6a；Wave 4 P7，每波最多 3 个并行（pipeline.md L130-147）。",
+        "run_workflow.py 一键串行编排（调试/兜底），支持 --skip-* 与 --force（README L120）。"
+      ],
+      "scripts": [
+        {
+          "path": "scripts/run_workflow.py",
+          "bytes": 31595,
+          "purpose": "端到端 workflow 编排器：detect → advisor → cluster → recipes → compare → prof-compare → swimlane → report；缓存、状态、超时与子进程管理。",
+          "interpreter": "python3（脚本内用 sys.executable 调子脚本）",
+          "invocation": "python scripts/run_workflow.py --input <prof路径或集群输出目录> [--output-dir <输出根>] [--top-num 20] [--base-rank N --compare-rank N] [--report-mode cluster] [--skip-recipes] [--skip-compare] [--skip-swimlane] [--skip-report] [--force] [--no-native] [--timeout 300] [--recipe-timeout 7200]",
+          "environment": "Python 3 标准库；原生 msprof-analyze 在 PATH 时优先（shutil.which），失败自动回退内置实现；Windows 超时用 taskkill /PID /T /F 终止进程树（L76-78）。"
+        },
+        {
+          "path": "scripts/detect_prof.py",
+          "bytes": 17668,
+          "purpose": "P0 输入判定：单卡/多卡、db/text、框架、已有输出件、逐卡 DB 能力清单，输出工作流计划。",
+          "interpreter": "python3",
+          "invocation": "python scripts/detect_prof.py --path <输入路径> --output <mw>/detect_result.json --skill-dir <skill根>",
+          "environment": "标准库（sqlite3 只读 URI：mode=ro&immutable=1 或 WAL 感知 mode=ro，L115）。"
+        },
+        {
+          "path": "scripts/advisor_fallback.py",
+          "bytes": 26844,
+          "purpose": "P1 内置 advisor：单卡=单卡 advisor，多卡=全卡聚合，输出 advisor.md + advisor.json。",
+          "interpreter": "python3",
+          "invocation": "python scripts/advisor_fallback.py --root <输入路径> --output <mw>/advisor",
+          "environment": "标准库；TEXT 优先，缺失回退 analysis.db::StepTraceTime / CommAnalyzerTime。"
+        },
+        {
+          "path": "scripts/cluster_fallback.py",
+          "bytes": 22885,
+          "purpose": "P2 内置集群分析：生成 <root>/cluster_analysis_output/cluster_analysis.db（schema 与原生一致），来源写入 ClusterBaseInfo/status_info。",
+          "interpreter": "python3",
+          "invocation": "python scripts/cluster_fallback.py --root <输入路径> [--force]",
+          "environment": "标准库；用 staging DB + os.replace 写主库（L236-239）。"
+        },
+        {
+          "path": "scripts/recipe_fallback.py",
+          "bytes": 41898,
+          "purpose": "P3 进阶 recipe：五大类 23 正式 + 1 扩展，统一 (rows, reason) 协议，输出 CSV、recipes_summary 与 RecipeSummary 表。",
+          "interpreter": "python3",
+          "invocation": "python scripts/recipe_fallback.py --root <输入路径> --top-num 20",
+          "environment": "标准库；已有集群输出时默认最长 7200 秒（--recipe-timeout）。"
+        },
+        {
+          "path": "scripts/compare_fallback.py",
+          "bytes": 26292,
+          "purpose": "P4 内置双卡比对：选卡（通信占比最小=baseline、最大=compare），生成 msprof-compare 等价 xlsx + compare_analysis_result.json。",
+          "interpreter": "python3",
+          "invocation": "python scripts/compare_fallback.py --root <输入路径> --output <mw>/compare [--base-rank <N> --compare-rank <N>] [--json-only]",
+          "environment": "标准库；xlsx 由 scripts/prof_compare/xlsx.py 写入。"
+        },
+        {
+          "path": "scripts/vendor_bridge.py",
+          "bytes": 3117,
+          "purpose": "P5：用内置 prof_compare 引擎渲染选定卡对的子报告；缺工作簿返回 2（unsupported）。",
+          "interpreter": "python3",
+          "invocation": "python scripts/vendor_bridge.py compare --compare-dir <mw>/compare --reports-dir <mw>/reports",
+          "environment": "标准库；导入 scripts/prof_compare/ 模块。"
+        },
+        {
+          "path": "scripts/swimlane_analyzer.py",
+          "bytes": 20415,
+          "purpose": "P6 泳道统计：每卡 Thread / Stream / Communication 域泳道最长算子与全算子七列表，多卡按名对齐比较。",
+          "interpreter": "python3",
+          "invocation": "python scripts/swimlane_analyzer.py --card <卡号> --rank <N> --output <mw>/swimlane [--compare-dir <mw>]",
+          "environment": "标准库；trace_view.json 流式解析防 OOM；缺 trace_view.json 与 kernel_details.csv 时该卡记 unsupported。"
+        },
+        {
+          "path": "scripts/insight_locator.py",
+          "bytes": 34977,
+          "purpose": "P6a Insight 瓶颈定位：只读卡级 DB/CSV/trace，输出通信/计算/Free 各最多三条候选与严重度。",
+          "interpreter": "python3",
+          "invocation": "python scripts/insight_locator.py --detect <mw>/detect_result.json --output <mw>",
+          "environment": "标准库；可选 ijson（lib/insight_data.py L72-84，缺失回退 swimlane_analyzer.iter_trace_events）。"
+        },
+        {
+          "path": "scripts/report_generator.py",
+          "bytes": 73602,
+          "purpose": "P7：把全部中间件汇总成自包含 HTML 总报告（single / cluster / compare 三模式共用 report_assets/template.html）。",
+          "interpreter": "python3",
+          "invocation": "python scripts/report_generator.py --middleware <mw> --mode {single|cluster|compare} --output <mw>/performance_report.html",
+          "environment": "标准库；模板引用 Tailwind CDN 与 ECharts 5.5.0 CDN（report_assets/template.html L7-8），图表失败时回退数据表。"
+        },
+        {
+          "path": "scripts/lib/（analysis_scope.py, bottleneck_report.py, cluster_source.py, common.py, communication_top.py, config.py, insight_data.py, prof_data.py, rank_timing.py, workflow_state.py, __init__.py）",
+          "bytes": 96834,
+          "purpose": "共享库：统一分步口径（whole_prof）、只读 DB 适配层（WAL 感知）、集群源指纹、瓶颈报告片段、常量 SSOT（MW_NAME=cluster_analysis_mw 等）。",
+          "interpreter": "python3（包内模块）",
+          "invocation": "由各阶段脚本导入；lib/config.py 是跨脚本常量唯一来源（pipeline.md L166）",
+          "environment": "标准库；prof_data.py 对含 WAL 的库用 mode=ro、静态库用 immutable=1。"
+        },
+        {
+          "path": "scripts/prof_compare/（main_analyzer.py, html_generator.py, host_kernel.py, host_kernel_report.py, kernel_attribution.py, kernel_execution.py, kernel_sheets.py, cross_trace.py, csv_translator.py, npu_source.py, profile_identity.py, xlsx.py, parsers/×8, execution_panel.html, report.css, report_layout.js）",
+          "bytes": 229435,
+          "purpose": "内置双卡比对引擎（prof-compare 的同源分支副本）：解析比对工作簿、Host 算子 / Device kernel Top 15 / 单次执行明细、HTML 与中文 xlsx。",
+          "interpreter": "python3（包内模块）",
+          "invocation": "由 vendor_bridge.py 调用；xlsx 读写用自研 scripts/prof_compare/xlsx.py（zipfile + XML），不依赖 openpyxl",
+          "environment": "仅标准库（与 prof-compare skill 的差异：后者用 openpyxl）。"
+        },
+        {
+          "path": "tests/（test_bottleneck_workbench.py, test_db_support.py, test_insight_locator.py, test_insight_report.py, test_regressions.py, test_report_charts.py, test_whole_prof.py）",
+          "bytes": 87750,
+          "purpose": "维护者回归测试（unittest），覆盖 DB 适配、整段 step、Insight、报告图表与回归。",
+          "interpreter": "python3",
+          "invocation": "python -m unittest discover -s tests -v（在 skill 根目录）",
+          "environment": "标准库；test_regressions.py 导入 venv 做隔离测试并会 copytree/删除临时文件（仅测试自身临时目录）。"
+        },
+        {
+          "path": "(外部) msprof-analyze",
+          "bytes": 0,
+          "purpose": "原生 CLI：advisor all / cluster analysis / compare（各阶段原生优先，失败回退内置）。",
+          "interpreter": "外部可执行文件（PyPI 包 msprof-analyze）",
+          "invocation": "msprof-analyze advisor {all|computation|schedule} <prof_dir> [-o <output>]；msprof-analyze compare -d <base_dir> -c <compare_dir> [-o <output>]；msprof-analyze cluster analysis -d <prof_dir> [-o <output>] [--top_num N] [--bp <标杆>]",
+          "environment": "可选；references/msprof_cli.md L3-14；--no-native 可整体禁用。"
+        }
+      ],
+      "pythonDependencies": {
+        "requirementsTxt": [],
+        "requirementsTxtNote": "目录内没有 requirements.txt / pyproject.toml / setup.py。",
+        "thirdParty": [
+          "ijson（可选，scripts/lib/insight_data.py L72-84 try import，缺失时回退内置流式解析）"
+        ],
+        "stdlibOnly": true,
+        "notes": "内置流程用 Python 标准库生成 HTML、Excel、JSON 和 CSV（SKILL.md L52）；不使用 openpyxl（内置 prof_compare/xlsx.py 用 zipfile + xml.etree）；DB 读取用 sqlite3 只读 URI；trace_view.json 流式解析。"
+      },
+      "references": [
+        {
+          "path": "references/pipeline.md",
+          "bytes": 18364,
+          "purpose": "单一事实来源（SSOT，必读）：目录与产物契约、P0–P7 阶段规范、全局纪律、并行波次调度、验收清单、扩展守则。"
+        },
+        {
+          "path": "references/recipes_catalog.md",
+          "bytes": 3449,
+          "purpose": "五大类 23 正式 + 1 扩展 recipe 目录。"
+        },
+        {
+          "path": "references/msprof_cli.md",
+          "bytes": 2962,
+          "purpose": "原生 msprof-analyze CLI 与内置 fallback 能力对照、探测与回退流程。"
+        },
+        {
+          "path": "references/html_template_spec.md",
+          "bytes": 10473,
+          "purpose": "P7 唯一主报告模板的布局与交互规范（导航、分区顺序、折叠、ECharts 懒初始化、宽表容器等）。"
+        },
+        {
+          "path": "references/insight_localization.md",
+          "bytes": 8397,
+          "purpose": "P6a Insight 定位口径：严重度归一化、每类最多三条、通信实例对齐、时间原点与输出契约。"
+        },
+        {
+          "path": "references/whole_prof_step.md",
+          "bytes": 4122,
+          "purpose": "无分步 prof 的整段单 step（prof）规则、来源、时间边界与验收。"
+        },
+        {
+          "path": "references/db_support.md",
+          "bytes": 6345,
+          "purpose": "DB-only 适配契约：analysis.db / 主 DB 已验证 schema、单位、采集窗语义、来源标记与限制。"
+        },
+        {
+          "path": "README.md",
+          "bytes": 12728,
+          "purpose": "独立运行、应用场景、输入获取、输出目录、流程图与样例提示词。"
+        }
+      ],
+      "assets": [
+        {
+          "path": "scripts/report_assets/template.html",
+          "bytes": 1534,
+          "purpose": "P7 主报告 HTML 骨架（引用 Tailwind CDN、ECharts 5.5.0 CDN）。"
+        },
+        {
+          "path": "scripts/report_assets/page.css",
+          "bytes": 10505,
+          "purpose": "主报告样式。"
+        },
+        {
+          "path": "scripts/report_assets/page.js",
+          "bytes": 4077,
+          "purpose": "主报告交互（导航高亮、折叠、进度条）。"
+        },
+        {
+          "path": "scripts/report_assets/bottleneck.css",
+          "bytes": 10082,
+          "purpose": "瓶颈定位工作台样式。"
+        },
+        {
+          "path": "scripts/report_assets/bottleneck.js",
+          "bytes": 1455,
+          "purpose": "瓶颈定位工作台脚本。"
+        },
+        {
+          "path": "scripts/report_assets/chart_cluster.js",
+          "bytes": 4374,
+          "purpose": "集群图表渲染。"
+        },
+        {
+          "path": "scripts/report_assets/chart_render.js",
+          "bytes": 9627,
+          "purpose": "通用图表渲染（data-spec 内联 JSON）。"
+        },
+        {
+          "path": "scripts/report_assets/rank_timing.html",
+          "bytes": 4206,
+          "purpose": "Rank 耗时走势片段（lib/rank_timing.py 读取）。"
+        },
+        {
+          "path": "scripts/report_assets/rank_timing.js",
+          "bytes": 11588,
+          "purpose": "Rank 耗时走势内联 Canvas 脚本。"
+        },
+        {
+          "path": "scripts/prof_compare/execution_panel.html",
+          "bytes": 7614,
+          "purpose": "单次执行交互表模板。"
+        },
+        {
+          "path": "scripts/prof_compare/report.css",
+          "bytes": 11949,
+          "purpose": "prof-compare 子报告样式。"
+        },
+        {
+          "path": "scripts/prof_compare/report_layout.js",
+          "bytes": 1899,
+          "purpose": "prof-compare 子报告布局脚本。"
+        }
+      ],
+      "reportTemplates": [
+        {
+          "path": "scripts/report_assets/template.html",
+          "type": "html",
+          "purpose": "唯一主报告模板（所有输入共用，pipeline.md L105）。"
+        },
+        {
+          "path": "scripts/prof_compare/execution_panel.html",
+          "type": "html",
+          "purpose": "双卡比对子报告的单次执行面板。"
+        },
+        {
+          "path": "(无独立 Markdown 模板)",
+          "type": "markdown",
+          "purpose": "中间产物 advisor.md、swimlane_*.md、insight_bottlenecks.md 由脚本直接生成。"
+        }
+      ],
+      "relations": {
+        "notFor": [
+          {
+            "skill": "cluster-compare",
+            "reason": "两份集群采集的对比使用 cluster-compare（SKILL.md L3）。"
+          },
+          {
+            "skill": "issue-analyzer",
+            "reason": "故障日志排查使用 issue-analyzer（SKILL.md L3）。"
+          },
+          {
+            "skill": "cpu-host-performance",
+            "reason": "Host 系统级瓶颈诊断使用 cpu-host-performance（SKILL.md L3）。"
+          }
+        ],
+        "prerequisites": [],
+        "successors": [
+          {
+            "skill": "cluster-compare",
+            "reason": "本 skill 生成的 cluster_analysis_output 可作为 cluster-compare 的输入（DB/TEXT）。"
+          }
+        ],
+        "related": [
+          {
+            "skill": "prof-compare",
+            "reason": "本 skill 内置 scripts/prof_compare/（prof-compare 的同源副本，经 vendor_bridge.py 调用；xlsx 用标准库实现，不依赖 openpyxl）。"
+          }
+        ]
+      },
+      "preconditions": [
+        "Python 3（标准库即可）；接收者只需准备 Python 并把同一次采集的各 rank 目录放在同一输入根目录下（README L11）。",
+        "卡目录内含 ASCEND_PROFILER_OUTPUT；rank 号从 db 文件名或目录名识别。",
+        "泳道统计需要 trace_view.json 或 kernel_details.csv（DB-only 记 unsupported）。",
+        "执行前必须完整阅读 references/pipeline.md；有卡级数据时必须阅读 references/insight_localization.md（SKILL.md L16、L20）。",
+        "输出根可写（默认写回输入根的 cluster_analysis_mw/ 与 cluster_analysis_output/）。",
+        "原生 msprof-analyze 可选（未安装时自动使用内置 fallback）。"
+      ],
+      "risks": [
+        "高 CPU / 内存 / IO：trace_view.json 可达数百 MB（流式解析）、逐卡 DB 读取、23+1 recipe 全量、逐卡泳道、Insight 定位；已有集群输出的 recipe 默认超时 7200 秒。",
+        "会在输入数据根下写文件：cluster_analysis_mw/、cluster_analysis_output/（含 cluster_analysis.db）、cluster_summary/、_history/；README 称原始数据只读、不污染原始采集件，但输入根会被新增目录。",
+        "--force 或缓存失效时把旧中间件 shutil.move 到 _history/<纳秒时间戳>/（run_workflow.py L255-265）。",
+        "原生 compare 归一化时会 os.remove 旧的 performance_comparison_result_*.xlsx（run_workflow.py L190-195）。",
+        "cluster_fallback.py 用 staging DB + os.replace 覆盖 cluster_analysis.db（cluster_fallback.py L236-239）。",
+        "子命令超时默认 300 秒；超时在 Windows 用 taskkill /T /F 强杀进程树，在 POSIX 用 killpg SIGKILL（run_workflow.py L70-83）。",
+        "原生 msprof-analyze 会在数据目录写产物（mstt_advisor_*、cluster_analysis_output）。",
+        "主报告模板依赖外网 CDN（Tailwind、ECharts 5.5.0）；离线时图表回退为数据表。"
+      ],
+      "standalone": {
+        "supported": true,
+        "notes": "README「独立运行」L9-17：分享完整 cluster-analysis/ 目录，接收者只需 Python；python scripts/run_workflow.py --input \"<多卡 Prof 根目录>\" --base-rank 0 --compare-rank 1 --no-native 可离线生成 HTML、Excel、JSON 和 CSV。"
+      },
+      "parallel": {
+        "suitable": false,
+        "notes": "内部设计为波次并行（每波最多 3 个子 agent；P6 泳道逐卡独立是最佳并行点；P3 依赖 P2、P5 依赖 P4、P7 需等 P1–P6，pipeline.md L130-147）。但对同一输入根并发运行两个完整 workflow 会争用 cluster_analysis_mw/、cluster_analysis_output/ 与缓存，不适合对同一数据集并行；不同数据集可并行，但整体 CPU/IO/内存负载高。"
+      },
+      "failureHandling": [
+        "退出码：0 完整成功，2 部分失败（生成带警示的部分报告），1 关键失败（探测/预检/报告生成）（pipeline.md L30；README L169）。",
+        "报告先检查 workflow_status.json：complete 才算完整完成，partial/failed 必须说明失败阶段（SKILL.md L10）。",
+        "recipe 缺采集能力记 unsupported，执行异常记 failed，不得混淆（SKILL.md L33；pipeline.md L30）。",
+        "原生命令失败（数据格式不支持、缺依赖）立即回退对应 fallback 脚本，不中断流程（msprof_cli.md L33）。",
+        "缓存仅在上次完整成功且输入、参数、脚本指纹匹配时复用；旧中间件保存到 _history/（pipeline.md L30）。",
+        "仍无有效时间范围或数据时明确报数据不足（SKILL.md L8；whole_prof_step.md L15）。",
+        "DB-only 数据泳道记 unsupported 而非失败，P6a 仍可用 DB 原始事件定位（SKILL.md L35）。",
+        "P5 缺少比对工作簿返回 2 并记录 unsupported（pipeline.md L82）。",
+        "PyTorch 与 MindSpore 混装会告警并终止（run_workflow.py L296-298）。"
+      ],
+      "stats": {
+        "fileCount": 71,
+        "totalBytes": 844099,
+        "subdirectories": [
+          "references",
+          "scripts",
+          "scripts\\lib",
+          "scripts\\prof_compare",
+          "scripts\\prof_compare\\parsers",
+          "scripts\\report_assets",
+          "tests"
+        ],
+        "excludedDirNames": [
+          ".git",
+          "__pycache__",
+          "node_modules"
+        ],
+        "excluded": {
+          "dirCount": 5,
+          "dirs": [
+            "scripts/__pycache__",
+            "scripts/lib/__pycache__",
+            "scripts/prof_compare/__pycache__",
+            "scripts/prof_compare/parsers/__pycache__",
+            "tests/__pycache__"
+          ],
+          "fileCount": 81,
+          "bytes": 1528250,
+          "note": "Pre-existing cache directories (all dated 2026-11-05..2026-11-30, before this read-only survey); excluded from fileCount/totalBytes."
+        },
+        "files": [
+          {
+            "path": "README.md",
+            "bytes": 12728
+          },
+          {
+            "path": "SKILL.md",
+            "bytes": 6489
+          },
+          {
+            "path": "references/db_support.md",
+            "bytes": 6345
+          },
+          {
+            "path": "references/html_template_spec.md",
+            "bytes": 10473
+          },
+          {
+            "path": "references/insight_localization.md",
+            "bytes": 8397
+          },
+          {
+            "path": "references/msprof_cli.md",
+            "bytes": 2962
+          },
+          {
+            "path": "references/pipeline.md",
+            "bytes": 18364
+          },
+          {
+            "path": "references/recipes_catalog.md",
+            "bytes": 3449
+          },
+          {
+            "path": "references/whole_prof_step.md",
+            "bytes": 4122
+          },
+          {
+            "path": "scripts/advisor_fallback.py",
+            "bytes": 26844
+          },
+          {
+            "path": "scripts/cluster_fallback.py",
+            "bytes": 22885
+          },
+          {
+            "path": "scripts/compare_fallback.py",
+            "bytes": 26292
+          },
+          {
+            "path": "scripts/detect_prof.py",
+            "bytes": 17668
+          },
+          {
+            "path": "scripts/insight_locator.py",
+            "bytes": 34977
+          },
+          {
+            "path": "scripts/recipe_fallback.py",
+            "bytes": 41898
+          },
+          {
+            "path": "scripts/report_generator.py",
+            "bytes": 73602
+          },
+          {
+            "path": "scripts/run_workflow.py",
+            "bytes": 31595
+          },
+          {
+            "path": "scripts/swimlane_analyzer.py",
+            "bytes": 20415
+          },
+          {
+            "path": "scripts/vendor_bridge.py",
+            "bytes": 3117
+          },
+          {
+            "path": "scripts/lib/__init__.py",
+            "bytes": 109
+          },
+          {
+            "path": "scripts/lib/analysis_scope.py",
+            "bytes": 14633
+          },
+          {
+            "path": "scripts/lib/bottleneck_report.py",
+            "bytes": 17785
+          },
+          {
+            "path": "scripts/lib/cluster_source.py",
+            "bytes": 5950
+          },
+          {
+            "path": "scripts/lib/common.py",
+            "bytes": 2065
+          },
+          {
+            "path": "scripts/lib/communication_top.py",
+            "bytes": 2169
+          },
+          {
+            "path": "scripts/lib/config.py",
+            "bytes": 1418
+          },
+          {
+            "path": "scripts/lib/insight_data.py",
+            "bytes": 31388
+          },
+          {
+            "path": "scripts/lib/prof_data.py",
+            "bytes": 15273
+          },
+          {
+            "path": "scripts/lib/rank_timing.py",
+            "bytes": 3414
+          },
+          {
+            "path": "scripts/lib/workflow_state.py",
+            "bytes": 2640
+          },
+          {
+            "path": "scripts/prof_compare/__init__.py",
+            "bytes": 64
+          },
+          {
+            "path": "scripts/prof_compare/cross_trace.py",
+            "bytes": 16180
+          },
+          {
+            "path": "scripts/prof_compare/csv_translator.py",
+            "bytes": 7896
+          },
+          {
+            "path": "scripts/prof_compare/execution_panel.html",
+            "bytes": 7614
+          },
+          {
+            "path": "scripts/prof_compare/host_kernel.py",
+            "bytes": 18894
+          },
+          {
+            "path": "scripts/prof_compare/host_kernel_report.py",
+            "bytes": 10836
+          },
+          {
+            "path": "scripts/prof_compare/html_generator.py",
+            "bytes": 37788
+          },
+          {
+            "path": "scripts/prof_compare/kernel_attribution.py",
+            "bytes": 20224
+          },
+          {
+            "path": "scripts/prof_compare/kernel_execution.py",
+            "bytes": 11943
+          },
+          {
+            "path": "scripts/prof_compare/kernel_sheets.py",
+            "bytes": 2636
+          },
+          {
+            "path": "scripts/prof_compare/main_analyzer.py",
+            "bytes": 14342
+          },
+          {
+            "path": "scripts/prof_compare/npu_source.py",
+            "bytes": 6481
+          },
+          {
+            "path": "scripts/prof_compare/profile_identity.py",
+            "bytes": 9017
+          },
+          {
+            "path": "scripts/prof_compare/report.css",
+            "bytes": 11949
+          },
+          {
+            "path": "scripts/prof_compare/report_layout.js",
+            "bytes": 1899
+          },
+          {
+            "path": "scripts/prof_compare/xlsx.py",
+            "bytes": 12590
+          },
+          {
+            "path": "scripts/prof_compare/parsers/__init__.py",
+            "bytes": 31
+          },
+          {
+            "path": "scripts/prof_compare/parsers/api_compare.py",
+            "bytes": 3121
+          },
+          {
+            "path": "scripts/prof_compare/parsers/common.py",
+            "bytes": 1720
+          },
+          {
+            "path": "scripts/prof_compare/parsers/communication.py",
+            "bytes": 2595
+          },
+          {
+            "path": "scripts/prof_compare/parsers/kernel.py",
+            "bytes": 13568
+          },
+          {
+            "path": "scripts/prof_compare/parsers/memory.py",
+            "bytes": 3728
+          },
+          {
+            "path": "scripts/prof_compare/parsers/module.py",
+            "bytes": 4176
+          },
+          {
+            "path": "scripts/prof_compare/parsers/operator.py",
+            "bytes": 4165
+          },
+          {
+            "path": "scripts/prof_compare/parsers/overall_metrics.py",
+            "bytes": 5978
+          },
+          {
+            "path": "scripts/report_assets/bottleneck.css",
+            "bytes": 10082
+          },
+          {
+            "path": "scripts/report_assets/bottleneck.js",
+            "bytes": 1455
+          },
+          {
+            "path": "scripts/report_assets/chart_cluster.js",
+            "bytes": 4374
+          },
+          {
+            "path": "scripts/report_assets/chart_render.js",
+            "bytes": 9627
+          },
+          {
+            "path": "scripts/report_assets/page.css",
+            "bytes": 10505
+          },
+          {
+            "path": "scripts/report_assets/page.js",
+            "bytes": 4077
+          },
+          {
+            "path": "scripts/report_assets/rank_timing.html",
+            "bytes": 4206
+          },
+          {
+            "path": "scripts/report_assets/rank_timing.js",
+            "bytes": 11588
+          },
+          {
+            "path": "scripts/report_assets/template.html",
+            "bytes": 1534
+          },
+          {
+            "path": "tests/test_bottleneck_workbench.py",
+            "bytes": 3393
+          },
+          {
+            "path": "tests/test_db_support.py",
+            "bytes": 8907
+          },
+          {
+            "path": "tests/test_insight_locator.py",
+            "bytes": 18458
+          },
+          {
+            "path": "tests/test_insight_report.py",
+            "bytes": 6896
+          },
+          {
+            "path": "tests/test_regressions.py",
+            "bytes": 29115
+          },
+          {
+            "path": "tests/test_report_charts.py",
+            "bytes": 3017
+          },
+          {
+            "path": "tests/test_whole_prof.py",
+            "bytes": 17964
+          }
+        ]
+      }
+    },
+    {
+      "name": "cluster-compare",
+      "dir": "D:\\dsh-plugin\\cluster-compare",
+      "skillMd": {
+        "path": "D:\\dsh-plugin\\cluster-compare\\SKILL.md",
+        "bytes": 29089,
+        "sha256": "35276207DA900E7527309D8F4E33E1A662A938EC2D2C70762C79F256A86E8F4F",
+        "lineCount": 320,
+        "frontmatter": {
+          "name": "cluster-compare",
+          "description": "昇腾两集群/多卡 Prof 数据比对（集群级对比）。当用户要求对比两份集群级（多卡）Prof 数据、定位性能差异与劣化原因时使用，例如'对比这两个集群'、'对比正常和异常环境'、'cluster compare'。支持 DB/TEXT 格式的 cluster_analysis_output；无现成数据时自动安装并调用 msprof-analyze cluster 生成后再比对。不用于单卡/单机两份 Prof 的算子级细粒度比对（用 prof-compare）；不用于单份数据的独立分析（用 cluster-analysis）；不用于现网故障排查（用 issue-analyzer）。"
+        },
+        "frontmatterKeys": [
+          "name",
+          "description"
+        ],
+        "headings": [
+          {
+            "line": 6,
+            "level": 1,
+            "text": "昇腾集群比对分析"
+          },
+          {
+            "line": 10,
+            "level": 2,
+            "text": "触发场景"
+          },
+          {
+            "line": 19,
+            "level": 2,
+            "text": "核心工作流（必须严格遵循）"
+          },
+          {
+            "line": 21,
+            "level": 3,
+            "text": "阶段 0: 数据准备（仅当用户没有现成的 cluster_analysis_output 时）"
+          },
+          {
+            "line": 23,
+            "level": 4,
+            "text": "步骤 0.1: 判断是否需要生成"
+          },
+          {
+            "line": 31,
+            "level": 4,
+            "text": "步骤 0.2: 检查并安装 msprof-analyze"
+          },
+          {
+            "line": 41,
+            "level": 4,
+            "text": "步骤 0.3: 执行 cluster 分析生成 cluster_analysis_output"
+          },
+          {
+            "line": 63,
+            "level": 3,
+            "text": "阶段 1: 数据识别与全景提取（对集群 A、B 分别执行）"
+          },
+          {
+            "line": 65,
+            "level": 4,
+            "text": "步骤 1.1: 识别数据格式"
+          },
+          {
+            "line": 71,
+            "level": 4,
+            "text": "步骤 1.2: 提取全景数据"
+          },
+          {
+            "line": 118,
+            "level": 4,
+            "text": "步骤 1.3: 内嵌进阶分析（提取时同步执行，默认开启）"
+          },
+          {
+            "line": 143,
+            "level": 4,
+            "text": "步骤 1.4: 生成 MD 总结文件"
+          },
+          {
+            "line": 160,
+            "level": 3,
+            "text": "阶段 2: 计算差异并渲染比对报告（HTML / MD 双格式）"
+          },
+          {
+            "line": 194,
+            "level": 3,
+            "text": "阶段 2.5: 进阶分析补充（msprof-analyze -m，可选）"
+          },
+          {
+            "line": 205,
+            "level": 3,
+            "text": "阶段 3: 输出与交付"
+          },
+          {
+            "line": 212,
+            "level": 2,
+            "text": "数据格式兼容"
+          },
+          {
+            "line": 234,
+            "level": 2,
+            "text": "脚本工具"
+          },
+          {
+            "line": 236,
+            "level": 3,
+            "text": "数据提取脚本"
+          },
+          {
+            "line": 246,
+            "level": 3,
+            "text": "比对报告生成脚本"
+          },
+          {
+            "line": 256,
+            "level": 3,
+            "text": "中文分析与判断生成器"
+          },
+          {
+            "line": 264,
+            "level": 3,
+            "text": "MD 比对报告生成脚本"
+          },
+          {
+            "line": 274,
+            "level": 3,
+            "text": "进阶分析编排脚本"
+          },
+          {
+            "line": 282,
+            "level": 3,
+            "text": "指标校验脚本"
+          },
+          {
+            "line": 292,
+            "level": 2,
+            "text": "HTML 报告设计要求"
+          },
+          {
+            "line": 302,
+            "level": 2,
+            "text": "注意事项"
+          }
+        ]
+      },
+      "description": "昇腾两集群/多卡 Prof 数据比对（集群级对比）。当用户要求对比两份集群级（多卡）Prof 数据、定位性能差异与劣化原因时使用，例如'对比这两个集群'、'对比正常和异常环境'、'cluster compare'。支持 DB/TEXT 格式的 cluster_analysis_output；无现成数据时自动安装并调用 msprof-analyze cluster 生成后再比对。不用于单卡/单机两份 Prof 的算子级细粒度比对（用 prof-compare）；不用于单份数据的独立分析（用 cluster-analysis）；不用于现网故障排查（用 issue-analyzer）。",
+      "applicableScenarios": [
+        "比对两个集群的 profiling 数据，定位性能差异并输出劣化归因 HTML / MD 双格式报告（SKILL.md L8）。",
+        "从 cluster_analysis_output（DB 或 TEXT 格式）提取数据；没有现成输出时先用 msprof-analyze cluster 生成再比对（SKILL.md L8、L21-61）。",
+        "正常集群 vs 异常集群、调优前后对比、不同机房/组网/驱动版本的环境差异排查（README L9-13）。"
+      ],
+      "notFor": [
+        "单集群整体分析、单卡分析、专家建议（advisor）、GPU/NPU 性能比对（compare 工具）（SKILL.md L17）。",
+        "单卡/单机两份 Prof 的算子级细粒度比对 → prof-compare（SKILL.md L3）。",
+        "单份数据的独立分析 → cluster-analysis（SKILL.md L3）。",
+        "现网故障排查 → issue-analyzer（SKILL.md L3）。"
+      ],
+      "triggerConditions": [
+        "用户要求对比两份集群级（多卡）Prof 数据、定位性能差异与劣化原因（SKILL.md L3）。",
+        "用户提供两个 cluster_analysis_output 目录、cluster.db 文件或 cluster_step_trace_time.csv 路径（SKILL.md L14）。",
+        "用户提供原始 profiling 数据目录（如多张卡的 *_ascend_pt 目录），要求生成比对结果（SKILL.md L15）。"
+      ],
+      "triggerWords": [
+        "对比这两个集群",
+        "比对两个集群",
+        "对比正常和异常集群",
+        "对比正常和异常环境",
+        "cluster compare",
+        "集群比对",
+        "集群对比",
+        "劣化归因",
+        "慢卡分布",
+        "带宽劣化",
+        "cluster_analysis_output",
+        "cluster.db",
+        "cluster_step_trace_time.csv"
+      ],
+      "inputs": {
+        "dataTypes": [
+          "DB 模式（旧格式）：数据目录根下 cluster.db（step_statistic_info / communication_* / cluster_base_info）",
+          "DB 模式（新格式）：cluster_analysis_output/cluster_analysis.db（ClusterStepTraceTime / ClusterCommunicationTime / ClusterCommunicationBandwidth / ClusterCommunicationMatrix / CommunicationGroupMapping）",
+          "TEXT 模式：cluster_step_trace_time.csv + communication_group.json（可选 cluster_communication.json、cluster_communication_matrix.json）",
+          "原始 profiling 采集目录（同一次采集的多张卡 *_ascend_pt 子目录）"
+        ],
+        "required": [
+          "集群 A（基准/正常）与集群 B（对比/异常）各一份数据；DB 或 TEXT 满足其一（SKILL.md L25-29、L319）。"
+        ],
+        "optional": [
+          "cluster_communication.json（通信算子耗时）、cluster_communication_matrix.json（通信矩阵）。",
+          "提取器参数：--no-advanced、--msprof <path>、--advanced-work-dir <path>、--advanced-top-num <n>、--force-advanced。",
+          "报告参数：--advanced <advanced_analysis.json>、--html-report <路径>、--top-ranks。",
+          "进阶编排参数：--dry-run、--force、--msprof、--top-num、--work-dir。",
+          "用户指定的输出路径（未指定时保存在集群 A 的数据目录下）。"
+        ]
+      },
+      "outputs": {
+        "files": [
+          "cluster_compare_report.html（比对报告，templates/cluster_compare_report.html）",
+          "cluster_compare_report.md（八章节中文报告，与 HTML 同口径）",
+          "{data_dir}/cluster_data_summary.md（每个集群一份的单集群 MD 总结）",
+          "提取 JSON（cluster_data_extractor.py --output）",
+          "advanced_analysis.json（可选，run_advanced_analysis.py 输出）",
+          "<data-dir>/advanced_work/（msprof 进阶分析工具输出缓存）"
+        ],
+        "reports": [
+          "HTML：核心 KPI 卡（Stage 增幅、通信/计算贡献度带 1% 显著性门控、带宽均值+有效吞吐、集群规模）、Step 并排柱状图、负载双饼图、劣化瀑布图、分类型通信算子差异 Top 10、带宽对比、Rank 级耗时/差异走势、劣化根因与 P0/P1/P2 行动建议、进阶分析章节（SKILL.md L173-184）。",
+          "MD：一、综合结论 / 二、核心指标对比 / 三、劣化根因 / 四、行动建议 / 五、Step 级耗时对比 / 六、Rank 级差异 / 七、通信算子差异 / 八、进阶分析（SKILL.md L192）。",
+          "单集群 MD：集群概览、Step 时间统计、Rank 级明细、负载分布、通信分析、异常 Rank 识别、数据完整性说明（SKILL.md L149-156）。"
+        ],
+        "directories": [
+          "集群 A 的数据目录（未指定输出时的默认报告位置，SKILL.md L208-209）",
+          "<data-dir>/advanced_work/（提取器默认工作目录，SKILL.md L128）",
+          "<work-dir>/cluster_A/、<work-dir>/cluster_B/（双集群进阶分析隔离目录，SKILL.md L201）"
+        ]
+      },
+      "workflow": [
+        "阶段 0 数据准备（仅当没有现成 cluster_analysis_output）：判断是否需要生成 → 检查并安装 msprof-analyze（pip install msprof-analyze）→ msprof-analyze cluster -m all -d <profiling_path> -o <output_path> 对两个集群分别执行（SKILL.md L21-61）。",
+        "阶段 1 数据识别与全景提取（对 A、B 分别执行）：识别 DB/TEXT/混合格式 → SQL 或 CSV+JSON 解析 → 内嵌进阶分析（free_analysis / communication_bottleneck 同步执行并嵌入 advanced_analysis）→ 生成单集群 MD 总结（SKILL.md L63-158）。",
+        "阶段 2 计算差异并渲染报告：ΔStage = Stage_B − Stage_A，一级贡献度归因（|ΔStage/Stage_A| < 1% 时降级为「—」）、二级算子归因 Top 10、带宽劣化（均值 + 有效吞吐双口径）→ generate_cluster_report.py（HTML）与 generate_cluster_md.py（MD）（SKILL.md L160-192）。",
+        "阶段 2.5 进阶分析补充（可选）：run_advanced_analysis.py 获取双集群时间拆解对比 cluster_time_compare_summary（仅 DB），再 --advanced 合并重生成报告（SKILL.md L194-203）。",
+        "阶段 3 输出与交付：单集群 MD 存到各集群原始数据文件夹；HTML/MD 比对报告存到用户指定路径或集群 A 数据目录；向用户展示摘要（SKILL.md L205-210）。"
+      ],
+      "scripts": [
+        {
+          "path": "scripts/cluster_data_extractor.py",
+          "bytes": 36773,
+          "purpose": "自动识别 DB/TEXT 格式，执行 SQL/CSV 提取，输出结构化 JSON；默认同步执行内嵌进阶分析（free_analysis / communication_bottleneck）并写入 advanced_analysis 字段。",
+          "interpreter": "python3",
+          "invocation": "python scripts/cluster_data_extractor.py --data-dir <path> --output <output.json> [--no-advanced] [--msprof <path>] [--advanced-work-dir <path>] [--advanced-top-num <n>] [--force-advanced]",
+          "environment": "标准库（sqlite3、csv、json、subprocess）；内嵌进阶分析需要 msprof-analyze 在 PATH（--msprof 可指定），不可用时标注 status/reason 不阻塞。"
+        },
+        {
+          "path": "scripts/generate_cluster_report.py",
+          "bytes": 47547,
+          "purpose": "基于两份提取 JSON 生成 HTML 比对报告（仅比对模式）；内置带宽劣化智能解读、贡献度显著性门控、进阶分析自动合并与中文「分析与判断」。",
+          "interpreter": "python3",
+          "invocation": "python scripts/generate_cluster_report.py --data-a <a.json> --data-b <b.json> --output compare.html [--advanced <advanced_analysis.json>]",
+          "environment": "标准库；读取 templates/cluster_compare_report.html、rank_charts.html、rank_charts.js（L690-691）。"
+        },
+        {
+          "path": "scripts/generate_cluster_md.py",
+          "bytes": 29214,
+          "purpose": "生成 Markdown 比对报告，复用 generate_cluster_report.py 的指标计算与 advanced_insights.py 的结论，八章节全中文。",
+          "interpreter": "python3",
+          "invocation": "python scripts/generate_cluster_md.py --data-a <a.json> --data-b <b.json> --output compare.md [--advanced <advanced_analysis.json>] [--html-report <路径>] [--top-ranks 20]",
+          "environment": "标准库；同目录导入 generate_cluster_report、compare_metrics、advanced_insights。"
+        },
+        {
+          "path": "scripts/run_advanced_analysis.py",
+          "bytes": 27342,
+          "purpose": "可选进阶分析编排：探测 msprof-analyze 与双集群数据格式，按需补跑 cluster_time_summary，执行 cluster_time_compare_summary（仅 DB）并对 A/B 分别执行单集群特性，解析为 advanced_analysis.json。",
+          "interpreter": "python3",
+          "invocation": "python scripts/run_advanced_analysis.py --cluster-a <a数据目录> --cluster-b <b数据目录> --output <advanced_analysis.json> [--dry-run] [--force] [--msprof <path>] [--top-num N] [--work-dir <dir>]",
+          "environment": "标准库 + 外部 msprof-analyze；缺少 ClusterTimeSummary 时会补跑 cluster_time_summary 并向对应原始 DB 追加该表（SKILL.md L313）。"
+        },
+        {
+          "path": "scripts/advanced_insights.py",
+          "bytes": 16841,
+          "purpose": "规则化中文「分析与判断」生成模块（zh_text 英文→中文、free/comm_bn/time_cmp 结论、A/B 综合判断），被提取器、HTML、MD 三方共享。",
+          "interpreter": "python3（模块）",
+          "invocation": "被 cluster_data_extractor.py / generate_cluster_report.py / generate_cluster_md.py 导入",
+          "environment": "标准库（re）。"
+        },
+        {
+          "path": "scripts/compare_metrics.py",
+          "bytes": 7871,
+          "purpose": "比对报告共享的数据准备：Step/Rank 对齐（含编号不重叠时按采集顺序对齐）、Rank 图表数据、通信类型归类与差异 Top 10。",
+          "interpreter": "python3（模块）",
+          "invocation": "被 generate_cluster_report.py / generate_cluster_md.py 导入",
+          "environment": "标准库。"
+        },
+        {
+          "path": "scripts/verify_extracted_metrics.py",
+          "bytes": 7336,
+          "purpose": "提取 JSON 快速交叉校验（替代 Windows 下易冲突的内联 python -c）：Step/Rank 均值、Rank 离散度、带宽均值与有效吞吐、Total 汇总行残留检查。",
+          "interpreter": "python3",
+          "invocation": "python scripts/verify_extracted_metrics.py --data-a <a.json> [--data-b <b.json>]",
+          "environment": "标准库。"
+        },
+        {
+          "path": "(外部) msprof-analyze",
+          "bytes": 0,
+          "purpose": "阶段 0 生成 cluster_analysis_output，以及内嵌/外部进阶分析（-m 特性）。",
+          "interpreter": "外部可执行文件（PyPI 包 msprof-analyze）",
+          "invocation": "msprof-analyze cluster -m all -d <profiling_path> -o <output_path> [--force]；pip install msprof-analyze（Python 3.7.5+，建议 3.9+）",
+          "environment": "需网络安装；--force 跳过属主/权限/大文件（csv>5GB / json>10GB / db>8GB）校验；Windows 非 ASCII 路径会临时创建 ASCII 目录联接（Junction）并在结束后清理。"
+        }
+      ],
+      "pythonDependencies": {
+        "requirementsTxt": [],
+        "requirementsTxtNote": "目录内没有 requirements.txt / pyproject.toml / setup.py。",
+        "thirdParty": [
+          "msprof-analyze（外部 PyPI 包，阶段 0 与进阶分析需要；仅比对已有 DB/TEXT 数据时不需要）"
+        ],
+        "stdlibOnly": true,
+        "notes": "脚本只用标准库（argparse、csv、json、os、sqlite3、sys、datetime、pathlib、subprocess、tempfile、hashlib、shutil、urllib.parse、html）。"
+      },
+      "references": [
+        {
+          "path": "references/db_schema.md",
+          "bytes": 8828,
+          "purpose": "cluster.db / cluster_analysis.db 表结构参考（旧格式与新格式字段对照、SQL 示例）。"
+        },
+        {
+          "path": "references/text_schema.md",
+          "bytes": 9177,
+          "purpose": "TEXT 模式数据结构参考（cluster_step_trace_time.csv、communication_group.json、cluster_communication*.json 字段）。"
+        },
+        {
+          "path": "README.md",
+          "bytes": 9639,
+          "purpose": "应用场景、输入要求、输出件、流程图、脚本一览与样例提示词。"
+        }
+      ],
+      "assets": [
+        {
+          "path": "templates/cluster_compare_report.html",
+          "bytes": 22920,
+          "purpose": "HTML 比对报告模板（{{占位符}}，内联 CSS/JS，ECharts/Tailwind/Google Fonts 走 CDN）。"
+        },
+        {
+          "path": "templates/rank_charts.html",
+          "bytes": 12239,
+          "purpose": "Rank 级耗时/差异走势图的 HTML 片段（生成时内嵌）。"
+        },
+        {
+          "path": "templates/rank_charts.js",
+          "bytes": 17933,
+          "purpose": "Rank 图交互脚本（多 Step/多指标、排序、缩放、悬浮）。"
+        }
+      ],
+      "reportTemplates": [
+        {
+          "path": "templates/cluster_compare_report.html",
+          "type": "html",
+          "purpose": "唯一 HTML 比对报告模板（自包含单文件 + CDN 图表库）。"
+        },
+        {
+          "path": "templates/rank_charts.html + rank_charts.js",
+          "type": "html",
+          "purpose": "Rank 图片段，由 generate_cluster_report.py 内嵌。"
+        },
+        {
+          "path": "(脚本生成) cluster_compare_report.md",
+          "type": "markdown",
+          "purpose": "MD 报告由 generate_cluster_md.py 生成，无需手工编写（SKILL.md L147）。"
+        }
+      ],
+      "relations": {
+        "notFor": [
+          {
+            "skill": "prof-compare",
+            "reason": "单卡/单机两份 Prof 的算子级细粒度比对用 prof-compare（SKILL.md L3）。"
+          },
+          {
+            "skill": "cluster-analysis",
+            "reason": "单份数据的独立分析用 cluster-analysis（SKILL.md L3）。"
+          },
+          {
+            "skill": "issue-analyzer",
+            "reason": "现网故障排查用 issue-analyzer（SKILL.md L3）。"
+          }
+        ],
+        "prerequisites": [
+          {
+            "skill": "cluster-analysis",
+            "reason": "cluster_analysis_output 可由 cluster-analysis 或 msprof-analyze cluster 生成；本 skill 只消费其 DB/TEXT 产物。"
+          }
+        ],
+        "successors": [],
+        "related": [
+          {
+            "skill": "prof-compare",
+            "reason": "同属 Prof 比对，但本 skill 是集群级（多卡）指标对比，prof-compare 是单卡算子级细粒度比对。"
+          }
+        ]
+      },
+      "preconditions": [
+        "集群 A、B 各有一份可用数据（DB 或 TEXT）；同时存在 DB 和 TEXT 时优先 DB（SKILL.md L69）。",
+        "采集时 profiler_level 需为 Level1 及以上，否则无通信小算子数据（SKILL.md L59）。",
+        "-d 目录内必须是同一次采集的多张卡子目录，不要混入不同批次或缺失 rank（SKILL.md L49）。",
+        "阶段 0 需要 Python 3.7.5+（建议 3.9+）与 msprof-analyze（可 pip 安装）。",
+        "集群 A 为基准（正常），B 为对比（异常），所有差值 = B − A（SKILL.md L319）。",
+        "Windows 下禁止内联 python -c，临时校验逻辑须落盘为独立 .py（SKILL.md L309）。"
+      ],
+      "risks": [
+        "阶段 0 会执行 pip install msprof-analyze（安装外部依赖，需要网络）。",
+        "run_advanced_analysis.py 在缺少 ClusterTimeSummary 时补跑 cluster_time_summary，并**向对应原始 DB 追加该表**（SKILL.md L313；generate_cluster_report.py L345 文案）。",
+        "提取器默认在 <data-dir>/advanced_work/ 写工具输出缓存；单集群 MD 总结写入原始数据文件夹（SKILL.md L128、L145）。",
+        "msprof-analyze 对大文件有校验（csv>5GB / json>10GB / db>8GB），--force 可跳过；大集群解析 CPU/IO 较高。",
+        "Windows 非 ASCII 路径调用 msprof-analyze 时会临时创建目录联接（Junction）并清理；创建失败时记录警告并使用原路径（SKILL.md L308）。",
+        "HTML 模板依赖 CDN（Tailwind、ECharts 5.5.0、Google Fonts），离线环境图表不可用。",
+        "脚本只读输入 DB/CSV（提取器），不删除文件。"
+      ],
+      "standalone": {
+        "supported": true,
+        "notes": "脚本自包含（标准库），比对已有 DB/TEXT 数据不需要外部工具；阶段 0 与进阶分析需要 msprof-analyze。脚本不可用时可按工作流手动执行 SQL 并参考模板构造报告（SKILL.md L290）。"
+      },
+      "parallel": {
+        "suitable": true,
+        "notes": "阶段 1 对集群 A、B 分别执行，天然可并行；但同一 data-dir 的并发提取会争用 advanced_work/ 缓存，且进阶分析可能写原 DB，不建议对同一目录并行。msprof-analyze 解析大集群时 CPU/IO 中高。"
+      },
+      "failureHandling": [
+        "进阶特性不可用时在 advanced_analysis.features[].status 标注 failed / not_available 并写 reason，不阻塞提取与主报告（SKILL.md L127、L203）。",
+        "重复提取默认复用缓存（status=cached），--force-advanced / --force 忽略缓存重跑（SKILL.md L128、L201）。",
+        "脚本不可用时手动执行 SQL 查询、计算差异并参考 HTML 模板构造报告（SKILL.md L290）。",
+        "Junction 创建失败记录警告并使用原路径（SKILL.md L308）。",
+        "贡献度门控：|ΔStage/Stage_A| < 1% 时贡献度显示「—」并说明原因（SKILL.md L166、L312）。",
+        "带宽解读：均值降而有效吞吐平 → 口径差异（绿色提示）；仅有效吞吐下降 ≥5%/≥15% 才判真实劣化（SKILL.md L248、L310）。",
+        "通信表为空时报告标注「无通信数据」（SKILL.md L316）；旧提取 JSON 只含全局 Top 20 时须重新提取（SKILL.md L178）。",
+        "Step 编号完全不重叠时按排序后的采集顺序对齐，并注明不能作为逐步性能结论（SKILL.md L305）。",
+        "--dry-run 只检查可用性不执行（SKILL.md L313）。"
+      ],
+      "stats": {
+        "fileCount": 14,
+        "totalBytes": 282749,
+        "subdirectories": [
+          "references",
+          "scripts",
+          "templates"
+        ],
+        "excludedDirNames": [
+          ".git",
+          "__pycache__",
+          "node_modules"
+        ],
+        "excluded": {
+          "dirCount": 1,
+          "dirs": [
+            "scripts/__pycache__"
+          ],
+          "fileCount": 11,
+          "bytes": 351274,
+          "note": "Pre-existing cache directories (all dated 2026-11-05..2026-11-30, before this read-only survey); excluded from fileCount/totalBytes."
+        },
+        "files": [
+          {
+            "path": "README.md",
+            "bytes": 9639
+          },
+          {
+            "path": "SKILL.md",
+            "bytes": 29089
+          },
+          {
+            "path": "references/db_schema.md",
+            "bytes": 8828
+          },
+          {
+            "path": "references/text_schema.md",
+            "bytes": 9177
+          },
+          {
+            "path": "scripts/advanced_insights.py",
+            "bytes": 16841
+          },
+          {
+            "path": "scripts/cluster_data_extractor.py",
+            "bytes": 36773
+          },
+          {
+            "path": "scripts/compare_metrics.py",
+            "bytes": 7871
+          },
+          {
+            "path": "scripts/generate_cluster_md.py",
+            "bytes": 29214
+          },
+          {
+            "path": "scripts/generate_cluster_report.py",
+            "bytes": 47547
+          },
+          {
+            "path": "scripts/run_advanced_analysis.py",
+            "bytes": 27342
+          },
+          {
+            "path": "scripts/verify_extracted_metrics.py",
+            "bytes": 7336
+          },
+          {
+            "path": "templates/cluster_compare_report.html",
+            "bytes": 22920
+          },
+          {
+            "path": "templates/rank_charts.html",
+            "bytes": 12239
+          },
+          {
+            "path": "templates/rank_charts.js",
+            "bytes": 17933
+          }
+        ]
+      }
+    },
+    {
+      "name": "cpu-host-performance",
+      "dir": "D:\\dsh-plugin\\cpu-host-performance",
+      "skillMd": {
+        "path": "D:\\dsh-plugin\\cpu-host-performance\\SKILL.md",
+        "bytes": 23405,
+        "sha256": "EB3C8755F123061B2677205CD650F2F4FD1E0A4A07A74D0C3AE2D8658CA44447",
+        "lineCount": 155,
+        "frontmatter": {
+          "name": "cpu-host-performance",
+          "description": "Use when 需要检查 Linux 服务器 CPU 高性能模式或是否跑到最高频率（Intel、AMD、ARM、华为 A+K），或 Linux/Ascend 训练或推理疑似被 Host/CPU 拖慢，需要采集或分析 ftrace、Host 快照、系统与 Ascend 运行环境、GIL/PMU/msprof，或需要 Rank/线程识别、NUMA 感知绑核、同负载性能验证与回滚时。适用 acl_thread、release_thread、DataLoader、HCCL、IRQ、CPU affinity、调度等待、Python GIL 和 Host/Device overlap；不用于仅 NPU 算子分析、通用 Prof 比对或故障日志排错。"
+        },
+        "frontmatterKeys": [
+          "name",
+          "description"
+        ],
+        "headings": [
+          {
+            "line": 6,
+            "level": 1,
+            "text": "HostBound 性能诊断"
+          },
+          {
+            "line": 10,
+            "level": 2,
+            "text": "高性能模式与最高频率快查"
+          },
+          {
+            "line": 14,
+            "level": 2,
+            "text": "固定交付"
+          },
+          {
+            "line": 18,
+            "level": 2,
+            "text": "生成客户绑核方案"
+          },
+          {
+            "line": 26,
+            "level": 2,
+            "text": "现场审计、A/B 与回滚"
+          },
+          {
+            "line": 55,
+            "level": 2,
+            "text": "统一入口与采集原则"
+          },
+          {
+            "line": 91,
+            "level": 2,
+            "text": "工具选择"
+          },
+          {
+            "line": 103,
+            "level": 2,
+            "text": "诊断方法"
+          },
+          {
+            "line": 113,
+            "level": 2,
+            "text": "优化与安全边界"
+          },
+          {
+            "line": 123,
+            "level": 2,
+            "text": "离线分析"
+          },
+          {
+            "line": 137,
+            "level": 2,
+            "text": "频率、线程竞争与全核报告（v2）"
+          },
+          {
+            "line": 153,
+            "level": 2,
+            "text": "旧包绑核兼容"
+          }
+        ]
+      },
+      "description": "Use when 需要检查 Linux 服务器 CPU 高性能模式或是否跑到最高频率（Intel、AMD、ARM、华为 A+K），或 Linux/Ascend 训练或推理疑似被 Host/CPU 拖慢，需要采集或分析 ftrace、Host 快照、系统与 Ascend 运行环境、GIL/PMU/msprof，或需要 Rank/线程识别、NUMA 感知绑核、同负载性能验证与回滚时。适用 acl_thread、release_thread、DataLoader、HCCL、IRQ、CPU affinity、调度等待、Python GIL 和 Host/Device overlap；不用于仅 NPU 算子分析、通用 Prof 比对或故障日志排错。",
+      "applicableScenarios": [
+        "检查 Linux 服务器 CPU 高性能模式或是否跑到最高频率（Intel、AMD、ARM、华为 A+K）——轻量只读分支（SKILL.md L3、L10-12）。",
+        "Linux/Ascend 训练或推理疑似被 Host/CPU 拖慢，需要采集或分析 ftrace、Host 快照、系统与 Ascend 运行环境、GIL/PMU/msprof（SKILL.md L3）。",
+        "需要 Rank/线程识别、NUMA 感知绑核、同负载性能验证与回滚（SKILL.md L3、L26-37）。",
+        "适用对象：acl_thread、release_thread、DataLoader、HCCL、IRQ、CPU affinity、调度等待、Python GIL、Host/Device overlap（SKILL.md L3）。",
+        "按服务器实际负载定制 CPU/NPU/NIC 方案（区分推理/训练、给网卡预留 CPU、处理客户其他服务）（SKILL.md L20；references/custom_binding.md）。"
+      ],
+      "notFor": [
+        "仅 NPU 算子分析（SKILL.md L3）。",
+        "通用 Prof 比对（SKILL.md L3）。",
+        "故障日志排错（SKILL.md L3）。"
+      ],
+      "triggerConditions": [
+        "用户只问「高性能开了吗 / CPU 有没有跑满频」→ 走 references/cpu_power_audit.md 轻量分支（SKILL.md L12）。",
+        "用户提供 cpu_trace_*.tar.gz / zip / 目录 / 裸 ftrace / trace-cmd / Chrome JSON / msprechecker 原生 JSON，要求分析。",
+        "用户要求在 Linux 宿主机采集 ftrace + HostBound 快照。",
+        "用户要求生成客户绑核方案（cpu_binder_simple.py + bind_design.json）或定制 CPU/NPU/NIC 规划。",
+        "用户要求现场发现 Rank、事务日志、读回、A/B 验证或回滚（scripts/ascend_bind.py）。"
+      ],
+      "triggerWords": [
+        "高性能模式",
+        "最高频率",
+        "满频",
+        "governor",
+        "cpufreq",
+        "Host 拖慢",
+        "HostBound",
+        "hostbound",
+        "ftrace",
+        "trace",
+        "绑核",
+        "taskset",
+        "NUMA",
+        "CPU affinity",
+        "IRQ",
+        "软中断",
+        "GIL",
+        "PMU",
+        "acl_thread",
+        "release_thread",
+        "DataLoader",
+        "HCCL",
+        "调度等待",
+        "Host/Device overlap",
+        "cpu-host-performance"
+      ],
+      "inputs": {
+        "dataTypes": [
+          "cpu_trace_collect.sh 产物：cpu_trace_YYYYMMDD_HHMMSS_<随机后缀>/ 与同名 tar.gz（含 trace、hostbound/ 快照、collection_manifest.json、hostbound/environment/msprechecker_dumped.json）",
+          "同结构 zip 压缩包、解包后的目录",
+          "裸 ftrace 文本（trace_pipe / per_cpu trace）、trace-cmd report 文本、Chrome/Perfetto JSON（traceEvents）",
+          "msprechecker 原生 Ascend Dump JSON（仅环境分析）",
+          "report_data.json（schema_version=2）、plan.json / state.json（ascend_bind）、hostbound/ 解包目录（客户生成器）",
+          "custom_binding_assessment.json（定制规划输入）、customer_policy.json（客户策略）"
+        ],
+        "required": [
+          "轻量分支：目标 Linux 宿主机访问权，或已有采集包中的 governor / 上下限 / 带来源的频率样本（SKILL.md L12）。",
+          "完整分支：一份可解析的采集包/trace/原生 JSON（SKILL.md L123-134）。",
+          "现场绑核：完整 Skill 目录 + Linux 宿主机 + Python 3.8+ + report_data.json 与目标 PID（SKILL.md L28、L31）。"
+        ],
+        "optional": [
+          "采集：--duration、--output、--pid PID[,PID]、--full、--minimal、--no-hostbound、--cpu-list、--buffer-size（默认 16384 KiB/CPU）、--frequency-interval（默认 1s，最小 0.2s）、--no-ascend-dump、--ascend-dump-script PATH、环境变量 ASCEND_HOME_PATH。",
+          "离线分析：--output-dir。",
+          "ascend_bind plan：--pid / --main-pid / --process-regex / --worker、--topology-json、--allocation locality|partition、--framework-binding unknown|disabled|absent。",
+          "ascend_bind apply：--plan --state [--execute] [--watch-seconds] [--interval]；verify：--before/--after/--before-report/--after-report/--plan/--state/--output [--min-gain 2] [--max-tail-regression 5] [--live-audit] [--rollback-on-fail] [--execute]；rollback：--state [--execute]。",
+          "客户生成：--hostbound <dir> [--inspect] [--assessment --policy --out] [--network]。",
+          "定制规划：--input <assessment.json> --output <binding_proposal.json>。",
+          "工具计划：--signals python,gil,irq,numa,device-gap [--output]。",
+          "cpu_power_audit.py：--samples 10 --interval 1。"
+        ]
+      },
+      "outputs": {
+        "files": [
+          "hostbound_report.html（固定入口，单文件离线打开，无 CDN/外部 JS，6 节）",
+          "report_data.json（schema_version=2：units、任务身份、metrics、diagnosis、原始快照、等待/运行区间、候选证据）",
+          "cpu_binder_simple.py + bind_design.json（逐字节复制 templates/cpu_binder_simple.py，仅在 JSON 写客户对象与 CPU）",
+          "customer_plan.json（客户生成器审阅用）",
+          "binding_proposal.json（定制规划审阅用）",
+          "plan.json / state.json（ascend_bind 现场计划与事务状态）",
+          "采集包：cpu_trace_YYYYMMDD_HHMMSS_<随机后缀>/ + 同名 .tar.gz + 独立 cpu_trace_*_msprechecker_dumped.json + collection_manifest.json",
+          "net-peak.json（collect_network_evidence.py 只读 NIC/IRQ 快照）"
+        ],
+        "reports": [
+          "hostbound_report.html 六节：1 结论摘要（含核心问题、采集缺项与原因）2 问题证据总表与根因判断 3 优化建议 4 机器资源与 CPU 总体状态（离线资源图）5 各核心负载（CPU 时间占比 / 调度活动 / CPU Frequency 三组全核图）6 采集环境与软件栈（SKILL.md L39-53）。",
+          "HTML 每类明细最多展示 100 条并标明总数；完整数据保留在 report_data.json（SKILL.md L141）。",
+          "不生成 report.md（已取消 Markdown 渲染，README L144）。"
+        ],
+        "directories": [
+          "<输出目录>/（--output-dir；未指定时为输入同目录 cpu_analysis_<时间戳>/）",
+          "采集输出位置下自动新建的 cpu_trace_YYYYMMDD_HHMMSS_<随机后缀>/（不覆盖旧数据）",
+          "<work-dir>/（run_advanced_analysis 风格隔离目录不适用于本 skill；hostbind 使用 /tmp/cpu-host-performance.affinity.lock）"
+        ]
+      },
+      "workflow": [
+        "轻量分支：按 references/cpu_power_audit.md 在目标 Linux 宿主机代表性负载下运行 python3 scripts/cpu_power_audit.py（或复用已有采集包），分别报告 OS 策略、固件策略、窗口实测及覆盖范围（SKILL.md L10-12）。",
+        "采集：sudo bash scripts/cpu_trace_collect.sh（物理机/宿主机；默认 3 秒全量安全 ftrace + HostBound + 前后进程/线程快照 + NPU 原始表 + 资源快照 + 原生 Ascend Dump）（SKILL.md L55-77）。",
+        "完整性判断：读 references/collection_contract.md，核对 metrics.collection_integrity；仅 actions[].recollect=true 才给复采命令（SKILL.md L79）。",
+        "离线分析：python3 -m analyzer analyze <采集包、trace或原生JSON> --output-dir <输出目录>（或 analyzer/analyze_cpu_trace.py），查看 hostbound_report.html（SKILL.md L123-134）。",
+        "诊断方法 7 条：解析 ftrace 与快照 → 读 ascend_host_thread_knowledge.md → 关联 GIL/PMU/msprof（时钟域不明标注近似）→ 按 hostbound_diagnosis_rules.md 输出 finding（Metric/Value/Threshold/Evidence/Time window/Confidence）→ 无两类独立证据输出 INSUFFICIENT_EVIDENCE → HostBound 确认需 Device 空泡/overlap 失配 + Host 证据 → 机型按 DMI 与 npu-smi 原文识别 A2/A3/A5（SKILL.md L103-111）。",
+        "工具选择：tools/tool_router.py 生成只读补采集计划（gil_tracer / function_monitor / msprof / host_analyzer），选择不等于执行授权（SKILL.md L83-101）。",
+        "优化与安全边界：保留原始包与快照 → 只生成方案 → 用户确认 → 同负载复采验证 → 无收益给回滚方案（SKILL.md L113-121）。",
+        "客户绑核：scripts/generate_customer_binding.py --hostbound <解包目录> --inspect 盘点 → 用实测预算生成 bind_design.json → 现场核对 PID/TID/IRQ/CPU/cpuset 与授权 → python3 cpu_binder_simple.py -c bind_design.json（SKILL.md L22-24）。",
+        "现场闭环：plan（只读发现）→ apply（预检；--execute 才写入）→ audit → verify（同负载 A/B）→ rollback（SKILL.md L28-37）。"
+      ],
+      "scripts": [
+        {
+          "path": "scripts/cpu_trace_collect.sh",
+          "bytes": 103310,
+          "purpose": "统一采集入口：默认 3 秒全量安全 ftrace（switch/wakeup/migrate/task/fork-exec-exit/IRQ/SoftIRQ/cpu_idle/cpu_frequency）+ HostBound + 全机进程/线程前后快照 + NPU 原始表 + CPU/NUMA/IRQ/频率/Idle/cgroup/NUMA 页分布 + 机器资源原始快照；内置 base64+gzip 的 msprechecker_dump.py。",
+          "interpreter": "bash（Bash 4+、awk、常见核心工具、内核 tracefs）；原生 Ascend Dump 用宿主机 python3",
+          "invocation": "sudo bash scripts/cpu_trace_collect.sh [--duration N] [--output DIR] [--pid PID[,PID]] [--full] [--minimal] [--no-hostbound] [--cpu-list RANGE] [--buffer-size 16384] [--frequency-interval S] [--no-ascend-dump] [--ascend-dump-script PATH]；--hostbound/--discover 为兼容参数；可用 sudo env ASCEND_HOME_PATH=/opt/Ascend/cann-9.0.0 bash ... 指定 CANN 版本目录",
+          "environment": "必须在物理机/宿主机运行（root）；npu-smi、lscpu、numactl、numastat、pstree 等按能力探测，缺失/权限不足记入 Manifest；只写私有 trace instance，不清空全局 tracing；现场只需复制这一个文件。"
+        },
+        {
+          "path": "analyzer/（包：analyze_cpu_trace.py, __main__.py, parser.py, metrics.py, diagnosis.py, report.py, report_html.py, report_sections.py, report_findings.py, report_explanation.py, report_tables.py, resource_analysis.py, resource_chart.py, scheduling.py, contention_analysis.py, interrupt_analysis.py, frequency_analysis.py, frequency_idle_chart.py, idle_analysis.py, core_balance.py, npu_affinity.py, npu_parser.py, npu_report.py, binding_plan.py, collection_integrity.py, environment_analysis.py, process_analysis.py, process_evidence.py, product_identity.py, topology.py, timeline.py, evidence.py, ai_rankings.py, assets/*.js）",
+          "bytes": 383765,
+          "purpose": "离线分析器：解析 trace/快照 → 计算指标 → 13 类规则诊断 → 渲染 6 节 HTML 与 report_data.json，并交付客户模板与 bind_design.json。",
+          "interpreter": "python3（仅标准库）",
+          "invocation": "python3 -m analyzer analyze <采集包、trace或原生JSON> --output-dir <输出目录>（在 Skill 根目录）；或 python3 <Skill路径>/analyzer/analyze_cpu_trace.py <输入> -o <输出目录>；Windows 控制台 GBK 时用 python -X utf8 -m analyzer analyze ...",
+          "environment": "Python 3.7+ 语法兼容（实际验证解释器为 3.14）；解压累计默认上限 512 MiB，拒绝归档路径穿越/链接/设备成员；支持 tar.gz、zip、目录、裸 ftrace、trace-cmd、Chrome/Perfetto JSON、msprechecker 原生 JSON。"
+        },
+        {
+          "path": "hostbind/（包：cli.py, linux.py, planner.py, placement.py, transaction.py, verify.py, customer.py, custom.py, network.py, delivery.py, __init__.py）",
+          "bytes": 93401,
+          "purpose": "现场审计与绑核闭环：plan（只读发现与 NUMA 规划）→ apply（预检、journal、taskset、读回）→ audit → verify（A/B 业务指标）→ rollback；以及客户配置与定制规划逻辑。",
+          "interpreter": "python3（Python 3.8+，标准库）",
+          "invocation": "python3 scripts/ascend_bind.py plan|apply|audit|rollback|verify ...（参数见 hostbind/cli.py L40-72）",
+          "environment": "Linux 宿主机（cli.py 导入 fcntl 并要求 os.name=='posix'）；使用 /tmp/cpu-host-performance.affinity.lock 互斥；linux.py 调用 taskset -apc 与 npu-smi info -m/-t topo；apply 需显式 --execute。"
+        },
+        {
+          "path": "scripts/ascend_bind.py",
+          "bytes": 269,
+          "purpose": "现场审计 CLI 入口（可在任意目录运行；需复制完整 skill 目录到 Linux 宿主机）。",
+          "interpreter": "python3",
+          "invocation": "python3 scripts/ascend_bind.py --help / plan --report-data <report_data.json> --pid ROOT_PID --output plan.json / apply --plan ... --state ... [--execute] / verify ... / rollback --state ... [--execute]",
+          "environment": "Linux + Python 3.8+ + 完整 Skill 目录；自行生成并使用 plan.json、state.json，只处理 locality/partition 计划；客户模板执行过的配置没有对应事务日志。"
+        },
+        {
+          "path": "scripts/cpu_power_audit.py",
+          "bytes": 4289,
+          "purpose": "只读 Linux CPUFreq 核查（governor、上下限、bios_limit、实测频率样本），输出 kHz。",
+          "interpreter": "python3（Python 3.7+，无第三方依赖）",
+          "invocation": "python3 scripts/cpu_power_audit.py --samples 10 --interval 1",
+          "environment": "目标 Linux 宿主机；不写 sysfs、不启动压测；可单独复制。"
+        },
+        {
+          "path": "scripts/collect_network_evidence.py",
+          "bytes": 3817,
+          "purpose": "补充只读 NIC/IRQ 证据（/proc/interrupts、softirqs、net/dev、softnet_stat、boot_id、在线 CPU、ethtool、systemctl is-active irqbalance 等）。",
+          "interpreter": "python3",
+          "invocation": "sudo python3 scripts/collect_network_evidence.py --interval 10 --output net-peak.json",
+          "environment": "Linux 宿主机；需要完整 skill 目录（导入 hostbind.network）。"
+        },
+        {
+          "path": "scripts/plan_custom_binding.py",
+          "bytes": 1009,
+          "purpose": "按实测负载生成离线审阅用容量建议 binding_proposal.json；从不调用 taskset、不写 sysfs。",
+          "interpreter": "python3",
+          "invocation": "python3 scripts/plan_custom_binding.py --input examples/custom_binding_assessment.json --output /tmp/binding_proposal.json",
+          "environment": "完整 skill 目录（导入 hostbind.custom）；输出文件用 open('x')，已存在则报错。"
+        },
+        {
+          "path": "scripts/generate_customer_binding.py",
+          "bytes": 1487,
+          "purpose": "从解包后的 hostbound/ 采集生成客户专用 cpu_binder_simple.py + bind_design.json，并输出 customer_plan.json；--inspect 只盘点不需策略。",
+          "interpreter": "python3",
+          "invocation": "python3 scripts/generate_customer_binding.py --hostbound <解包后的hostbound目录> --inspect；生成需 --assessment --policy --out [--network]",
+          "environment": "完整 skill 目录；生成是离线操作；受阻时打印 BLOCKED 并返回 2。"
+        },
+        {
+          "path": "scripts/update_ascend_dump_bundle.py",
+          "bytes": 881,
+          "purpose": "维护脚本：把兄弟目录 ascend-dump-analyzer/references/msprechecker_dump.py 重新 base64+gzip 打包进 cpu_trace_collect.sh 的 MSPRECHECKER_PAYLOAD 段。",
+          "interpreter": "python3",
+          "invocation": "python3 scripts/update_ascend_dump_bundle.py",
+          "environment": "硬编码兄弟目录路径 scripts.parents[1] / 'ascend-dump-analyzer/references/msprechecker_dump.py'（L10），两个 skill 必须同级；会改写 scripts/cpu_trace_collect.sh。"
+        },
+        {
+          "path": "tools/tool_router.py",
+          "bytes": 3702,
+          "purpose": "根据已有证据生成 HostBound 补采集计划（ftrace 必选；gil_tracer / function_monitor / msprof / host_analyzer 条件项），只读、不采集、不改系统。",
+          "interpreter": "python3",
+          "invocation": "python3 tools/tool_router.py --signals python,gil,irq,numa,device-gap [--output plan.json]",
+          "environment": "标准库；探测 sysTrace_cli 与 npu-smi 是否在 PATH。"
+        },
+        {
+          "path": "tools/validate_upgrade.py",
+          "bytes": 11100,
+          "purpose": "升级校验工具（unittest 驱动的回归校验）。",
+          "interpreter": "python3",
+          "invocation": "python3 tools/validate_upgrade.py（详见 --help）",
+          "environment": "标准库。"
+        },
+        {
+          "path": "templates/cpu_binder_simple.py",
+          "bytes": 12261,
+          "purpose": "客户执行模板（分析器与客户生成器都逐字节复制）：按 bind_design.json 用 taskset 设置 CPU 亲和；纳入 IRQ 时可能停止 irqbalance 并写中断亲和；开启 mem_bind 可能 migratepages。",
+          "interpreter": "python3",
+          "invocation": "python3 cpu_binder_simple.py -c bind_design.json",
+          "environment": "目标 Linux 宿主机；直接执行，模板没有预检、原值日志或回滚；.gitattributes 标记为 -text（保持字节一致）。"
+        },
+        {
+          "path": "examples/generate_synthetic.py",
+          "bytes": 15526,
+          "purpose": "生成 256 核 / 8 NUMA / 8 NPU 的合成采集数据（必须保留 SYNTHETIC_TEST_DATA 标记）。",
+          "interpreter": "python3",
+          "invocation": "python3 examples/generate_synthetic.py --output /tmp/cpu-synthetic-demo",
+          "environment": "只生成测试数据，不读 Linux 接口；输出目录需全新。"
+        },
+        {
+          "path": "tests/（29 个文件，含 test_standalone_collector.py、test_hostbind.py、test_npu_safety.py、offline_report_browser.js 等）",
+          "bytes": 239957,
+          "purpose": "回归测试：模拟 proc/sysfs/tracefs、归档与报告端到端、绑核安全、采集脚本独立运行；offline_report_browser.js 用 Playwright 验证离线交互。",
+          "interpreter": "python3（unittest）/ node（可选 Playwright）",
+          "invocation": "python3 -m unittest discover -s tests -v（Skill 根目录）",
+          "environment": "test_standalone_collector.py 依赖兄弟目录 ascend-dump-analyzer/references/msprechecker_dump.py（L54）；Playwright 不可用时明确跳过。"
+        }
+      ],
+      "pythonDependencies": {
+        "requirementsTxt": [],
+        "requirementsTxtNote": "目录内没有 requirements.txt / pyproject.toml / setup.py。",
+        "thirdParty": [
+          "fcntl（POSIX 标准库模块，hostbind/cli.py L20，仅 Linux）",
+          "Playwright（可选，仅 tests/offline_report_browser.js）",
+          "官方外部工具（不随 skill 分发）：gil_tracer、function_monitor、host_analyzer、msprof / msprof-analyze"
+        ],
+        "stdlibOnly": true,
+        "notes": "分析器与 hostbind 仅用 Python 标准库（argparse、json、re、sqlite3 无、tarfile、zipfile、tempfile、shutil、subprocess、collections、statistics、bisect、html、urllib.parse 等）；采集脚本用 Bash 4+ / awk / coreutils / tracefs，无 Python/jq 依赖（资源采集）。"
+      },
+      "references": [
+        {
+          "path": "references/cpu_power_audit.md",
+          "bytes": 6706,
+          "purpose": "高性能策略与最高频率只读核查（两个独立问题、策略域、实测频率、无 Python 时的 shell 替代）。"
+        },
+        {
+          "path": "references/collection_contract.md",
+          "bytes": 14447,
+          "purpose": "默认完整采集与证据契约（数据链、Manifest schema、环境快照、缺失状态、复采判断）。"
+        },
+        {
+          "path": "references/analysis_v2.md",
+          "bytes": 10542,
+          "purpose": "v2 数据契约、分析方法与兼容性（sidecar 文件、report_data schema、已验证范围与限制）。"
+        },
+        {
+          "path": "references/ascend_host_thread_knowledge.md",
+          "bytes": 2049,
+          "purpose": "Ascend Host 线程知识（acl_thread/release_thread/SQ/CQ/IRQ 的可观察证据与不可断言项）。"
+        },
+        {
+          "path": "references/ascend_install_paths.md",
+          "bytes": 8071,
+          "purpose": "昇腾 A2/A3/A5 软件版本文件与安装目录定位（/usr/local/Ascend、$HOME/Ascend、ascend_cann_install.info 等）。"
+        },
+        {
+          "path": "references/binding_workflow.md",
+          "bytes": 13191,
+          "purpose": "现场审计 CLI 的完整实验流程（plan → apply → audit → verify → rollback）与数据契约。"
+        },
+        {
+          "path": "references/custom_binding.md",
+          "bytes": 14504,
+          "purpose": "按实测负载定制 CPU/NPU/NIC 方案（作业识别、证据、容量预算、审阅提案）。"
+        },
+        {
+          "path": "references/customer_script.md",
+          "bytes": 11115,
+          "purpose": "从采集生成客户专用绑核脚本（先采什么、字段含义、生成与运行影响）。"
+        },
+        {
+          "path": "references/hostbound_diagnosis_rules.md",
+          "bytes": 1965,
+          "purpose": "HostBound 诊断规则表（每类结论的最低证据组合、排除条件、后续动作；禁止自动写 IRQ/停 irqbalance）。"
+        },
+        {
+          "path": "references/npu_numa_binding.md",
+          "bytes": 7353,
+          "purpose": "NPU、NUMA 与宿主机绑核规则（证据语义、字段状态、A3 分配策略）。"
+        },
+        {
+          "path": "references/official_tool_integration.md",
+          "bytes": 1464,
+          "purpose": "官方工具独立适配说明（function_monitor / gil_tracer / host_analyzer / msprof 的入口、输入输出与接入边界）。"
+        },
+        {
+          "path": "docs/upgrade-plan.md",
+          "bytes": 3853,
+          "purpose": "升级审查与执行计划（2026-11-03；提到原仓库路径 D:/skills，属历史记录）。"
+        },
+        {
+          "path": "docs/upgrade-validation.md",
+          "bytes": 21297,
+          "purpose": "升级验证记录（Windows/Python 3.14/Git Bash 与模拟环境；未连接目标服务器）。"
+        },
+        {
+          "path": "README.md",
+          "bytes": 15884,
+          "purpose": "采集、离线分析、报告阅读、统计口径修正、验证示例、安全与兼容性。"
+        }
+      ],
+      "assets": [
+        {
+          "path": "analyzer/assets/core_balance.js",
+          "bytes": 9092,
+          "purpose": "全核负载图交互脚本（生成时内嵌）。"
+        },
+        {
+          "path": "analyzer/assets/frequency_idle.js",
+          "bytes": 8001,
+          "purpose": "频率/空闲图交互脚本。"
+        },
+        {
+          "path": "analyzer/assets/report_tables.js",
+          "bytes": 2558,
+          "purpose": "长表搜索/排序脚本。"
+        },
+        {
+          "path": "templates/report_template.md",
+          "bytes": 6939,
+          "purpose": "HTML 报告内容提纲（分析器无法完整运行时由 agent 按此生成离线 HTML；不是 MD 交付物）。"
+        },
+        {
+          "path": "templates/customer_policy.json",
+          "bytes": 112,
+          "purpose": "客户策略样例（framework_binding/hot_fraction/children/customers/irqs）。"
+        },
+        {
+          "path": "examples/sample_report.html",
+          "bytes": 250823,
+          "purpose": "合成数据示例报告（离线阅读）。"
+        },
+        {
+          "path": "examples/bind_design.json",
+          "bytes": 1092,
+          "purpose": "示例客户绑定配置（虚构 ID）。"
+        },
+        {
+          "path": "examples/custom_binding_assessment.json",
+          "bytes": 2154,
+          "purpose": "定制规划器的合成格式示例。"
+        },
+        {
+          "path": "examples/README.md",
+          "bytes": 1402,
+          "purpose": "示例说明与验证命令。"
+        },
+        {
+          "path": ".gitattributes",
+          "bytes": 56,
+          "purpose": "*.sh 强制 LF；templates/cpu_binder_simple.py 标记 -text（逐字节复制）。"
+        }
+      ],
+      "reportTemplates": [
+        {
+          "path": "templates/report_template.md",
+          "type": "markdown",
+          "purpose": "6 节 HTML 报告的内容提纲（占位符 {xxx}），供分析器不可用时手工生成 HTML。"
+        },
+        {
+          "path": "(代码内嵌) analyzer/report_html.py + report_sections.py + assets/*.js",
+          "type": "html",
+          "purpose": "hostbound_report.html 由 metrics/diagnosis 直接渲染，不经过 Markdown；单文件离线、无 CDN。"
+        }
+      ],
+      "relations": {
+        "notFor": [
+          {
+            "skill": "cluster-analysis",
+            "reason": "仅 NPU 算子分析不属于本 skill（SKILL.md L3）。"
+          },
+          {
+            "skill": "prof-compare",
+            "reason": "通用 Prof 比对不属于本 skill（SKILL.md L3）。"
+          },
+          {
+            "skill": "cluster-compare",
+            "reason": "通用 Prof/集群比对不属于本 skill（SKILL.md L3）。"
+          },
+          {
+            "skill": "issue-analyzer",
+            "reason": "故障日志排错不属于本 skill（SKILL.md L3）。"
+          }
+        ],
+        "prerequisites": [],
+        "successors": [
+          {
+            "skill": "ascend-dump-analyzer",
+            "reason": "采集包内的 msprechecker_dumped.json（或独立副本）可交给 ascend-dump-analyzer 做环境分析与多份比对（SKILL.md L77、L134）。"
+          }
+        ],
+        "related": [
+          {
+            "skill": "ascend-dump-analyzer",
+            "reason": "cpu_trace_collect.sh 内嵌同一份 msprechecker_dump.py；update_ascend_dump_bundle.py 与 tests/test_standalone_collector.py 硬编码兄弟目录 ascend-dump-analyzer/references/msprechecker_dump.py。"
+          },
+          {
+            "skill": "issue-analyzer",
+            "reason": "issue-analyzer 在日志指向 host 侧性能/调度问题时联动本 skill（需用户提供 ftrace/trace 采集，issue SKILL.md L134）。"
+          }
+        ]
+      },
+      "preconditions": [
+        "采集必须在物理机/宿主机运行（sudo）；现场只需复制 scripts/cpu_trace_collect.sh 一个文件（SKILL.md L63）。",
+        "采集使用 Linux、Bash 4+、awk 和常见核心工具；原生 Ascend Dump 使用宿主机 Python 3.7+（importlib.metadata 采集需 3.8+）。",
+        "离线分析需要完整 Skill 目录和 Python 3.7+（实际验证解释器 3.14）。",
+        "现场绑核闭环需要完整 Skill 目录、Linux 宿主机和 Python 3.8+（SKILL.md L28）。",
+        "优化执行必须获得用户授权并保存现状；工具选择不是自动执行授权（SKILL.md L89、L116-117）。",
+        "生成文件是离线操作；现场执行前在原宿主机核对 PID/TID、IRQ、CPU、cpuset 与变更授权（SKILL.md L16）。",
+        "没有目标主机或现场数据时只给核查步骤，不在工作站代测（SKILL.md L12）。"
+      ],
+      "risks": [
+        "采集需 root：写 tracefs 私有 instance、读全机 /proc 进程与线程快照、读 sysfs/cgroup；默认 buffer 16384 KiB/CPU（256 核约 4 GiB 内存）；结束后打包 tar.gz（IO 高）。",
+        "客户模板 cpu_binder_simple.py 直接执行、无预检/无回滚：taskset 改亲和、可能 systemctl stop irqbalance、写中断亲和、mem_bind 时 migratepages 迁移内存页（SKILL.md L24；README L7、L136）。",
+        "ascend_bind apply --execute 会修改系统 CPU 亲和（有 journal、逐线程读回、失败尽力自动恢复）；使用 /tmp/cpu-host-performance.affinity.lock 防止并发实验。",
+        "离线分析器解压累计默认上限 512 MiB；拒绝归档路径穿越、链接与设备成员；report.py 会 os.remove 旧的 report.md / legacy 文件（L113-120）。",
+        "scripts/update_ascend_dump_bundle.py 会改写 scripts/cpu_trace_collect.sh（维护操作）。",
+        "SIGKILL/断电可能遗留私有 trace instance，需管理员核验后处理（README L49）。",
+        "禁止自动执行优化命令、训练或 PMU，不自动 commit/push（SKILL.md L151）。",
+        "Windows 控制台/管道默认 GBK 时需 python -X utf8（README L69）。",
+        "合成数据必须保留 SYNTHETIC_TEST_DATA 标记，不冒充真实采集（SKILL.md L151）。"
+      ],
+      "standalone": {
+        "supported": true,
+        "notes": "分层：采集只需复制 scripts/cpu_trace_collect.sh 单文件到 Linux 宿主机；离线分析需完整 skill 目录（analyzer + hostbind + templates + assets），任意目录可用 analyzer/analyze_cpu_trace.py 入口；现场绑核需完整目录 + Linux + Python 3.8+；cpu_power_audit.py 可单独复制。"
+      },
+      "parallel": {
+        "suitable": false,
+        "notes": "同一宿主机不适合并行采集/绑核（ftrace buffer 内存、/proc 全机快照开销、affinity 互斥锁）；离线分析可对不同采集包并行（纯 Python 解析，内存随 trace 规模增长）；cpu_power_audit.py 轻量只读可并行。"
+      },
+      "failureHandling": [
+        "采集端逐命令记录状态（COLLECTED / NO_ACTIVE_PROCESS / COMMAND_NOT_FOUND / PERMISSION_DENIED / UNSUPPORTED / PARSE_FAILED / NOT_REQUESTED / NOT_INCLUDED）并在结束时汇总（README L53）。",
+        "tracefs/实例不支持或无权限时停止 tracing，保留只读快照、Manifest 与错误信息，可直接分析 cpu_trace/ 降级报告（README L49）。",
+        "缺少 python3 或原生采集失败时，终端和 Manifest 记录 environment_dump 的失败原因，CPU 采集仍可完成（SKILL.md L77）。",
+        "分析器不应因缺少 GIL、PMU、msprof 而失败；工具证据覆盖保留在 report_data.json，影响判断的缺口写入第 1 节（SKILL.md L132）。",
+        "无至少两类独立证据时输出 INSUFFICIENT_EVIDENCE 或「待验证假设」；无 CANN/Device 时间线时只能表述为「Host 侧风险/疑似」（SKILL.md L109-110）。",
+        "plan 缺映射、跨 NUMA、空交集或冲突时拒绝计划；同进程多卡且池不同则阻断（SKILL.md L32）。",
+        "apply 失败尽力自动恢复；verify 非 PASS 仅在 --rollback-on-fail --execute 时自动恢复；状态无法精确还原时标 UNTRACKED / RESTORE_INCOMPLETE（SKILL.md L35）。",
+        "PID 重启或拓扑变化需重新诊断/规划，不沿用旧身份（SKILL.md L35）。",
+        "旧包缺逐线程 cpuset 时以当前 allowed 与候选在线 CPU 的交集为边界；身份冲突等在报告中标明主 PID 与原因（SKILL.md L155）。",
+        "频率状态区分 TRACE_AVAILABLE / SYSFS_AVAILABLE / STATIC_ONLY / NO_TRANSITION / UNSUPPORTED / COLLECTION_FAILED，缺失不显示 0 MHz（SKILL.md L143）。"
+      ],
+      "stats": {
+        "fileCount": 112,
+        "totalBytes": 1293350,
+        "subdirectories": [
+          "analyzer",
+          "analyzer\\assets",
+          "docs",
+          "examples",
+          "hostbind",
+          "references",
+          "scripts",
+          "templates",
+          "tests",
+          "tools"
+        ],
+        "excludedDirNames": [
+          ".git",
+          "__pycache__",
+          "node_modules"
+        ],
+        "excluded": {
+          "dirCount": 5,
+          "dirs": [
+            "analyzer/__pycache__",
+            "examples/__pycache__",
+            "hostbind/__pycache__",
+            "scripts/__pycache__",
+            "tests/__pycache__"
+          ],
+          "fileCount": 80,
+          "bytes": 1300808,
+          "note": "Pre-existing cache directories (all dated 2026-11-05..2026-11-30, before this read-only survey); excluded from fileCount/totalBytes."
+        },
+        "files": [
+          {
+            "path": ".gitattributes",
+            "bytes": 56
+          },
+          {
+            "path": "README.md",
+            "bytes": 15884
+          },
+          {
+            "path": "SKILL.md",
+            "bytes": 23405
+          },
+          {
+            "path": "analyzer/__init__.py",
+            "bytes": 860
+          },
+          {
+            "path": "analyzer/__main__.py",
+            "bytes": 152
+          },
+          {
+            "path": "analyzer/ai_rankings.py",
+            "bytes": 2154
+          },
+          {
+            "path": "analyzer/analyze_cpu_trace.py",
+            "bytes": 5640
+          },
+          {
+            "path": "analyzer/binding_plan.py",
+            "bytes": 14250
+          },
+          {
+            "path": "analyzer/collection_integrity.py",
+            "bytes": 18584
+          },
+          {
+            "path": "analyzer/contention_analysis.py",
+            "bytes": 9711
+          },
+          {
+            "path": "analyzer/core_balance.py",
+            "bytes": 9038
+          },
+          {
+            "path": "analyzer/diagnosis.py",
+            "bytes": 31866
+          },
+          {
+            "path": "analyzer/environment_analysis.py",
+            "bytes": 14367
+          },
+          {
+            "path": "analyzer/evidence.py",
+            "bytes": 4005
+          },
+          {
+            "path": "analyzer/frequency_analysis.py",
+            "bytes": 12939
+          },
+          {
+            "path": "analyzer/frequency_idle_chart.py",
+            "bytes": 4172
+          },
+          {
+            "path": "analyzer/idle_analysis.py",
+            "bytes": 6069
+          },
+          {
+            "path": "analyzer/interrupt_analysis.py",
+            "bytes": 5109
+          },
+          {
+            "path": "analyzer/metrics.py",
+            "bytes": 15311
+          },
+          {
+            "path": "analyzer/npu_affinity.py",
+            "bytes": 31963
+          },
+          {
+            "path": "analyzer/npu_parser.py",
+            "bytes": 9988
+          },
+          {
+            "path": "analyzer/npu_report.py",
+            "bytes": 11763
+          },
+          {
+            "path": "analyzer/parser.py",
+            "bytes": 19926
+          },
+          {
+            "path": "analyzer/process_analysis.py",
+            "bytes": 15417
+          },
+          {
+            "path": "analyzer/process_evidence.py",
+            "bytes": 3210
+          },
+          {
+            "path": "analyzer/product_identity.py",
+            "bytes": 3253
+          },
+          {
+            "path": "analyzer/report.py",
+            "bytes": 6512
+          },
+          {
+            "path": "analyzer/report_explanation.py",
+            "bytes": 9960
+          },
+          {
+            "path": "analyzer/report_findings.py",
+            "bytes": 15440
+          },
+          {
+            "path": "analyzer/report_html.py",
+            "bytes": 16372
+          },
+          {
+            "path": "analyzer/report_sections.py",
+            "bytes": 20718
+          },
+          {
+            "path": "analyzer/report_tables.py",
+            "bytes": 3208
+          },
+          {
+            "path": "analyzer/resource_analysis.py",
+            "bytes": 13819
+          },
+          {
+            "path": "analyzer/resource_chart.py",
+            "bytes": 6830
+          },
+          {
+            "path": "analyzer/scheduling.py",
+            "bytes": 14824
+          },
+          {
+            "path": "analyzer/timeline.py",
+            "bytes": 2043
+          },
+          {
+            "path": "analyzer/topology.py",
+            "bytes": 4641
+          },
+          {
+            "path": "analyzer/assets/core_balance.js",
+            "bytes": 9092
+          },
+          {
+            "path": "analyzer/assets/frequency_idle.js",
+            "bytes": 8001
+          },
+          {
+            "path": "analyzer/assets/report_tables.js",
+            "bytes": 2558
+          },
+          {
+            "path": "docs/upgrade-plan.md",
+            "bytes": 3853
+          },
+          {
+            "path": "docs/upgrade-validation.md",
+            "bytes": 21297
+          },
+          {
+            "path": "examples/README.md",
+            "bytes": 1402
+          },
+          {
+            "path": "examples/bind_design.json",
+            "bytes": 1092
+          },
+          {
+            "path": "examples/custom_binding_assessment.json",
+            "bytes": 2154
+          },
+          {
+            "path": "examples/generate_synthetic.py",
+            "bytes": 15526
+          },
+          {
+            "path": "examples/sample_report.html",
+            "bytes": 250823
+          },
+          {
+            "path": "hostbind/__init__.py",
+            "bytes": 76
+          },
+          {
+            "path": "hostbind/cli.py",
+            "bytes": 12496
+          },
+          {
+            "path": "hostbind/custom.py",
+            "bytes": 11691
+          },
+          {
+            "path": "hostbind/customer.py",
+            "bytes": 23328
+          },
+          {
+            "path": "hostbind/delivery.py",
+            "bytes": 810
+          },
+          {
+            "path": "hostbind/linux.py",
+            "bytes": 13760
+          },
+          {
+            "path": "hostbind/network.py",
+            "bytes": 5426
+          },
+          {
+            "path": "hostbind/placement.py",
+            "bytes": 471
+          },
+          {
+            "path": "hostbind/planner.py",
+            "bytes": 8684
+          },
+          {
+            "path": "hostbind/transaction.py",
+            "bytes": 11992
+          },
+          {
+            "path": "hostbind/verify.py",
+            "bytes": 4667
+          },
+          {
+            "path": "references/analysis_v2.md",
+            "bytes": 10542
+          },
+          {
+            "path": "references/ascend_host_thread_knowledge.md",
+            "bytes": 2049
+          },
+          {
+            "path": "references/ascend_install_paths.md",
+            "bytes": 8071
+          },
+          {
+            "path": "references/binding_workflow.md",
+            "bytes": 13191
+          },
+          {
+            "path": "references/collection_contract.md",
+            "bytes": 14447
+          },
+          {
+            "path": "references/cpu_power_audit.md",
+            "bytes": 6706
+          },
+          {
+            "path": "references/custom_binding.md",
+            "bytes": 14504
+          },
+          {
+            "path": "references/customer_script.md",
+            "bytes": 11115
+          },
+          {
+            "path": "references/hostbound_diagnosis_rules.md",
+            "bytes": 1965
+          },
+          {
+            "path": "references/npu_numa_binding.md",
+            "bytes": 7353
+          },
+          {
+            "path": "references/official_tool_integration.md",
+            "bytes": 1464
+          },
+          {
+            "path": "scripts/ascend_bind.py",
+            "bytes": 269
+          },
+          {
+            "path": "scripts/collect_network_evidence.py",
+            "bytes": 3817
+          },
+          {
+            "path": "scripts/cpu_power_audit.py",
+            "bytes": 4289
+          },
+          {
+            "path": "scripts/cpu_trace_collect.sh",
+            "bytes": 103310
+          },
+          {
+            "path": "scripts/generate_customer_binding.py",
+            "bytes": 1487
+          },
+          {
+            "path": "scripts/plan_custom_binding.py",
+            "bytes": 1009
+          },
+          {
+            "path": "scripts/update_ascend_dump_bundle.py",
+            "bytes": 881
+          },
+          {
+            "path": "templates/cpu_binder_simple.py",
+            "bytes": 12261
+          },
+          {
+            "path": "templates/customer_policy.json",
+            "bytes": 112
+          },
+          {
+            "path": "templates/report_template.md",
+            "bytes": 6939
+          },
+          {
+            "path": "tests/offline_report_browser.js",
+            "bytes": 6776
+          },
+          {
+            "path": "tests/test_a3_placement.py",
+            "bytes": 6986
+          },
+          {
+            "path": "tests/test_ascend_dump.py",
+            "bytes": 3587
+          },
+          {
+            "path": "tests/test_ascend_version_paths.py",
+            "bytes": 9670
+          },
+          {
+            "path": "tests/test_ascend_version_report.py",
+            "bytes": 6518
+          },
+          {
+            "path": "tests/test_collection_integrity.py",
+            "bytes": 11694
+          },
+          {
+            "path": "tests/test_collection_shell.py",
+            "bytes": 7286
+          },
+          {
+            "path": "tests/test_contention.py",
+            "bytes": 9637
+          },
+          {
+            "path": "tests/test_cpu_power_audit.py",
+            "bytes": 2064
+          },
+          {
+            "path": "tests/test_custom_binding.py",
+            "bytes": 7744
+          },
+          {
+            "path": "tests/test_customer_script.py",
+            "bytes": 12460
+          },
+          {
+            "path": "tests/test_direct_binding.py",
+            "bytes": 2369
+          },
+          {
+            "path": "tests/test_e2e_pipeline.py",
+            "bytes": 4684
+          },
+          {
+            "path": "tests/test_frequency.py",
+            "bytes": 8966
+          },
+          {
+            "path": "tests/test_hostbind.py",
+            "bytes": 15920
+          },
+          {
+            "path": "tests/test_hostbind_forward.py",
+            "bytes": 6564
+          },
+          {
+            "path": "tests/test_html_binding_workflow.py",
+            "bytes": 12050
+          },
+          {
+            "path": "tests/test_html_browser.py",
+            "bytes": 2339
+          },
+          {
+            "path": "tests/test_idle.py",
+            "bytes": 2743
+          },
+          {
+            "path": "tests/test_input_compatibility.py",
+            "bytes": 2386
+          },
+          {
+            "path": "tests/test_metric_accuracy.py",
+            "bytes": 6962
+          },
+          {
+            "path": "tests/test_npu_affinity.py",
+            "bytes": 13969
+          },
+          {
+            "path": "tests/test_npu_parser.py",
+            "bytes": 2861
+          },
+          {
+            "path": "tests/test_npu_safety.py",
+            "bytes": 11485
+          },
+          {
+            "path": "tests/test_process_discovery.py",
+            "bytes": 9628
+          },
+          {
+            "path": "tests/test_product_identity.py",
+            "bytes": 2870
+          },
+          {
+            "path": "tests/test_reports.py",
+            "bytes": 11339
+          },
+          {
+            "path": "tests/test_resource_upgrade.py",
+            "bytes": 8883
+          },
+          {
+            "path": "tests/test_standalone_collector.py",
+            "bytes": 27004
+          },
+          {
+            "path": "tests/test_topology_contract.py",
+            "bytes": 2513
+          },
+          {
+            "path": "tools/__init__.py",
+            "bytes": 152
+          },
+          {
+            "path": "tools/tool_router.py",
+            "bytes": 3702
+          },
+          {
+            "path": "tools/validate_upgrade.py",
+            "bytes": 11100
+          }
+        ]
+      }
+    },
+    {
+      "name": "ibmc-analyzer",
+      "dir": "D:\\dsh-plugin\\ibmc-analyzer",
+      "skillMd": {
+        "path": "D:\\dsh-plugin\\ibmc-analyzer\\SKILL.md",
+        "bytes": 15511,
+        "sha256": "1EE25E661143343D6C877536974BB9C45EAE47E1BDFC73EE2B725B497FDEB807",
+        "lineCount": 234,
+        "frontmatter": {
+          "name": "ibmc-analyzer",
+          "description": "分析华为 iBMC 一键收集/带外日志，判断服务器硬件健康（BMC 层）。当用户给出 dump_info 目录或 BMC 日志压缩包，要求判断机器/BMC 是否健康、汇总硬件问题、多机对比找配置木桶效应、或生成诊断报告时使用。触发词：BMC日志、iBMC日志、一键收集、bmc log、带外日志、分析BMC、BMC健康、BMC诊断报告、BMC对比、多机BMC。不用于 OS/应用层日志故障排查（用 issue-analyzer）；不用于昇腾环境配置快照与比对（用 ascend-dump-analyzer）。"
+        },
+        "frontmatterKeys": [
+          "name",
+          "description"
+        ],
+        "headings": [
+          {
+            "line": 6,
+            "level": 1,
+            "text": "BMC 一键收集日志 → 结构化 JSON + 精美 HTML 报告"
+          },
+          {
+            "line": 11,
+            "level": 2,
+            "text": "为什么这样做"
+          },
+          {
+            "line": 18,
+            "level": 2,
+            "text": "适用输入（确定根目录）"
+          },
+          {
+            "line": 28,
+            "level": 2,
+            "text": "关键文件清单（按表5-79）与\"读什么\""
+          },
+          {
+            "line": 78,
+            "level": 2,
+            "text": "工作流程"
+          },
+          {
+            "line": 80,
+            "level": 3,
+            "text": "STEP 1 — 解压（如需要）"
+          },
+          {
+            "line": 84,
+            "level": 3,
+            "text": "STEP 2 — 运行解析器 → JSON"
+          },
+          {
+            "line": 151,
+            "level": 3,
+            "text": "STEP 3 — 核对手工判读（关键！）"
+          },
+          {
+            "line": 162,
+            "level": 3,
+            "text": "STEP 4 — 生成 HTML 报告"
+          },
+          {
+            "line": 185,
+            "level": 3,
+            "text": "STEP 5 — 输出结论给用户"
+          },
+          {
+            "line": 206,
+            "level": 2,
+            "text": "自定义与扩展"
+          },
+          {
+            "line": 212,
+            "level": 2,
+            "text": "交付物建议"
+          },
+          {
+            "line": 230,
+            "level": 2,
+            "text": "参考"
+          }
+        ]
+      },
+      "description": "分析华为 iBMC 一键收集/带外日志，判断服务器硬件健康（BMC 层）。当用户给出 dump_info 目录或 BMC 日志压缩包，要求判断机器/BMC 是否健康、汇总硬件问题、多机对比找配置木桶效应、或生成诊断报告时使用。触发词：BMC日志、iBMC日志、一键收集、bmc log、带外日志、分析BMC、BMC健康、BMC诊断报告、BMC对比、多机BMC。不用于 OS/应用层日志故障排查（用 issue-analyzer）；不用于昇腾环境配置快照与比对（用 ascend-dump-analyzer）。",
+      "applicableScenarios": [
+        "分析华为 iBMC 一键收集/带外日志，判断服务器硬件健康（BMC 层）（SKILL.md L3）。",
+        "汇总硬件问题、多机对比找配置木桶效应、生成诊断报告（SKILL.md L3）。",
+        "现网报障时快速 get 整机情况，并把关键数据沉淀为可复用的 JSON（SKILL.md L8-16）。",
+        "机房批量巡检：多台机器 BMC 日志集群对比，找出异常个体（README L7-9）。"
+      ],
+      "notFor": [
+        "OS/应用层日志故障排查 → issue-analyzer（SKILL.md L3）。",
+        "昇腾环境配置快照与比对 → ascend-dump-analyzer（SKILL.md L3）。"
+      ],
+      "triggerConditions": [
+        "用户给出 dump_info 目录或 BMC 日志压缩包，要求判断机器/BMC 是否健康。",
+        "用户要求汇总硬件问题、多机对比或生成 BMC 诊断报告。",
+        "用户提供机器目录（如 HuaKunAT3500G3_SN_时间戳/），其内含 dump_info/。"
+      ],
+      "triggerWords": [
+        "BMC日志",
+        "iBMC日志",
+        "一键收集",
+        "bmc log",
+        "带外日志",
+        "分析BMC",
+        "BMC健康",
+        "BMC诊断报告",
+        "BMC对比",
+        "多机BMC",
+        "dump_info",
+        "sel.db",
+        "current_event",
+        "ibmc-analyzer"
+      ],
+      "inputs": {
+        "dataTypes": [
+          "iBMC 一键收集导出目录（内含 dump_info/ 子目录）",
+          "直接给出 dump_info 目录",
+          "机器目录（如 HuaKunAT3500G3_SN_时间戳/），其内含 dump_info/",
+          "压缩包：.zip / .tar.gz / .tgz / .tar（run_bmc_report.py 自动解压）",
+          "dump_info 下的文本/JSON/SQLite：AppDump/*（sensor_alarm、PSU、CpuMem、NpuIO、StorageMgnt、NetConfig、cooling_app、card_manage、LicenseMgnt、FruData…）、RTOSDump/*（versioninfo、sysinfo、networkinfo）、LogDump/*、Register/*、OptPme/pram/*、PowerMgnt/power_statistics.csv、3rdDump/*、OSDump/*"
+        ],
+        "required": [
+          "至少一个 iBMC 一键收集根目录（或 dump_info 目录 / 压缩包）（SKILL.md L18-26）。"
+        ],
+        "optional": [
+          "多台机器的收集包（一次传入多个目录，用于集群对比）（SKILL.md L24）。",
+          "输出目录 -o / --output-dir（必需参数）。"
+        ]
+      },
+      "outputs": {
+        "files": [
+          "<输出目录>/<机器目录名>_bmc.json（每台机器独立 JSON，单机/多机都有）",
+          "<输出目录>/all_machines_bmc.json（多机：machines + count + comparison 字段×机器矩阵）",
+          "<输出目录>/BMC诊断报告_<机型>_<SN>.html（单机报告）",
+          "<输出目录>/BMC诊断报告_集群对比_N台机器.html（多机集群对比报告）",
+          "<输出目录>/_extracted/<包名>/（压缩包自动解压目录）"
+        ],
+        "reports": [
+          "单机模板：左侧固定导航（结论→身份版本→告警→指示灯→电源→CPU内存→NPU/ECC→光模块→温度风扇→RAID→网络→BMC系统/扣卡/寄存器→NAND/LLDP→BIOS 配置全量→利用率曲线→SEL→日志OS→文件清单→问题清单），分析先行（判定卡 + 关键指标速览 + 置顶问题清单）（SKILL.md L171-174）。",
+          "多机对比模板：集群总结论→问题主题分布→逐维度对比矩阵（最后一列为参数说明）→分块对比→各机器详情；不一致参数黄色高亮（SKILL.md L175-182）。",
+          "JSON health：verdict（正常|基本正常（存在需关注项）|有风险|不正常）、counts（P0/P1/P2/P3/OK）、issues[{level, topic, detail}]（SKILL.md L138-146）。",
+          "问题分级：P0 当前 Critical/掉电/NPU 丢失；P1 日志满/证书/温度 Major 史/磁盘异常；P2 版本旧/无逻辑盘/端口抖动/异常重启较多；P3 安全弱项/已恢复历史事件（SKILL.md L188-189）。"
+        ],
+        "directories": [
+          "<输出目录>/（-o 必填）",
+          "<输出目录>/_extracted/<包名>/（压缩包解压）"
+        ]
+      },
+      "workflow": [
+        "STEP 1 解压（如需要）：把压缩包解压到工作区，确认 dump_info/ 存在（run_bmc_report.py 也支持直接传压缩包）（SKILL.md L80-82、L26）。",
+        "STEP 2 运行解析器 → JSON：python <skill>/scripts/parse_bmc_collect.py <日志根目录1> [根目录2 ...] -o <输出目录>（SKILL.md L84-149）。",
+        "STEP 3 核对手工判读（关键）：脚本是第一遍筛选，结论必须能追溯到具体文件+数值；重点复核 current_event 与 SEL 冲突、PSU 当前值、逻辑盘规划、SEL 重启类型、syslog_events.npu_health 时间集中度（SKILL.md L151-160）。",
+        "STEP 4 生成 HTML 报告：python <skill>/scripts/generate_bmc_report.py <json1> [json2 ...] -o <报告.html>；根据机器数量自动切换单机/多机模板（SKILL.md L162-183）。",
+        "STEP 5 输出结论给用户：按权重降序的判定维度、P0–P3 分级、异常重启/端口 down 风暴/SEL 历史事件的判读规则与禁忌（SKILL.md L185-204）。"
+      ],
+      "scripts": [
+        {
+          "path": "scripts/parse_bmc_collect.py",
+          "bytes": 80300,
+          "purpose": "iBMC 一键收集日志 → 结构化 JSON + 健康评分：按领域分块（identity/versions/bios/current_event/led/sensors/psu/cpu/memory/fan_detail/npu/npu_ecc/optical/raid/network/.../sel/logs_summary/syslog_events/osd_files/parsed_files/health/ranks），多机额外输出 all_machines_bmc.json。",
+          "interpreter": "python3",
+          "invocation": "python parse_bmc_collect.py <root1> [root2 ...] -o <outdir>",
+          "environment": "标准库（argparse、csv、io、json、os、pathlib、re、sqlite3、sys、datetime、collections）；ensure_root() 自动归一化根目录；读取 sel.db（SQLite）等。"
+        },
+        {
+          "path": "scripts/generate_bmc_report.py",
+          "bytes": 107732,
+          "purpose": "基于 JSON 生成 HTML 报告：build_single_report() 单机模板、build_cluster_report() 多机对比模板；CSS/JS 内嵌在脚本顶部。",
+          "interpreter": "python3",
+          "invocation": "python generate_bmc_report.py <json1> [json2 ...] -o <out.html>；或传入一个 all_machines_bmc.json（自动识别多机并走集群模板）",
+          "environment": "标准库（argparse、html、json、os、re、sys、datetime）。"
+        },
+        {
+          "path": "scripts/run_bmc_report.py",
+          "bytes": 5912,
+          "purpose": "一键：解压（zip/tar.gz/tgz/tar）→ 调 parse_bmc_collect.py → 收集 per-machine JSON → 调 generate_bmc_report.py 输出单机或集群报告。",
+          "interpreter": "python3",
+          "invocation": "python run_bmc_report.py <日志根目录1> [根目录2 ...] -o <输出目录>（根目录可为压缩包）",
+          "environment": "标准库（argparse、glob、json、os、re、subprocess、sys、zipfile、tarfile）；用 sys.executable 调子脚本；Windows 控制台自动把 stdout 重新配置为 UTF-8。"
+        }
+      ],
+      "pythonDependencies": {
+        "requirementsTxt": [],
+        "requirementsTxtNote": "目录内没有 requirements.txt / pyproject.toml / setup.py。",
+        "thirdParty": [],
+        "stdlibOnly": true,
+        "notes": "三个脚本只用 Python 3 标准库（sqlite3、csv、zipfile、tarfile、subprocess、json、re、html 等）；无第三方依赖。"
+      },
+      "references": [
+        {
+          "path": "references/versions.md",
+          "bytes": 2772,
+          "purpose": "各机型 iBMC 推荐/最低版本与固件包名（Atlas / KunTai 交付参考）。"
+        },
+        {
+          "path": "references/judgement.md",
+          "bytes": 5026,
+          "purpose": "正常/异常量化标准与 SEL 解读速查（提炼自 bmc_reference.md）。"
+        },
+        {
+          "path": "references/file_inventory.md",
+          "bytes": 4268,
+          "purpose": "表5-79 一键收集目录/文件说明（分析时最常用的入口）。"
+        },
+        {
+          "path": "README.md",
+          "bytes": 2721,
+          "purpose": "应用场景、输入获取、输出成果、流程图与样例提示词。"
+        }
+      ],
+      "assets": [],
+      "reportTemplates": [
+        {
+          "path": "(代码内嵌) scripts/generate_bmc_report.py 顶部 CSS / JS",
+          "type": "html",
+          "purpose": "无独立模板文件；单机与多机两套 HTML 模板在脚本内构建（SKILL.md L210）。"
+        },
+        {
+          "path": "(无 Markdown 模板)",
+          "type": "markdown",
+          "purpose": "交付物为 JSON + HTML；结论以对话/报告正文形式给出。"
+        }
+      ],
+      "relations": {
+        "notFor": [
+          {
+            "skill": "issue-analyzer",
+            "reason": "OS/应用层日志故障排查用 issue-analyzer（SKILL.md L3）。"
+          },
+          {
+            "skill": "ascend-dump-analyzer",
+            "reason": "昇腾环境配置快照与比对用 ascend-dump-analyzer（SKILL.md L3）。"
+          }
+        ],
+        "prerequisites": [],
+        "successors": [],
+        "related": [
+          {
+            "skill": "issue-analyzer",
+            "reason": "BMC 的 SEL/掉电/端口事件需与 OS/dmesg/npu-smi 时间线对齐（SKILL.md L194、L204）；OS 侧取证属 issue-analyzer。"
+          }
+        ]
+      },
+      "preconditions": [
+        "收集包完整（dump_info/ 下 AppDump、RTOSDump 等；parsed_files 记录关键文件命中/缺失）。",
+        "Python 3 与可写输出目录（-o 必填）。",
+        "解析函数按真实文件格式编写（cpu_info/mem_info 逗号分隔、psu_info/sensor_info/fan_info 管道分隔、fruinfo.txt 在 AppDump/FruData/），换机型时需以真实文件为准微调（SKILL.md L62-67）。",
+        "Windows 控制台中文 stdout 可能乱码（cp936），文件本身 UTF-8 不受影响；run_bmc_report.py 已自动处理（SKILL.md L227-228）。",
+        "STEP 3 人工复核必须执行：脚本只是第一遍筛选（SKILL.md L153）。"
+      ],
+      "risks": [
+        "run_bmc_report.py 启动时会 os.remove 输出目录内所有 *_bmc.json（避免历史机器混入本次报告）→ 复用同一输出目录会丢失上次结果（L94-99）。",
+        "自动解压不可信压缩包：tarfile.extractall(filter='data') 仅在新版 Python 支持，旧版本回退为无过滤 extractall（L68-71）。",
+        "同机型同 SN 的多台机器可能互相覆盖 JSON（脚本会打印警告）。",
+        "只读源日志，不修改 BMC 或系统；写操作仅限输出目录（JSON、HTML、_extracted/）。",
+        "判定阈值在 RULES 字典，改阈值会改变结论；健康判定只读源码 score_health()（SKILL.md L149、L209）。",
+        "不要把「已恢复的历史掉电(SEL)」当当前故障、不要把「版本旧」当硬件故障、不要把「集合通信不达标」当 BMC 故障（SKILL.md L200-204）。"
+      ],
+      "standalone": {
+        "supported": true,
+        "notes": "三个脚本自包含（标准库），可独立运行；run_bmc_report.py 一条命令完成解压→解析→报告。"
+      },
+      "parallel": {
+        "suitable": true,
+        "notes": "每台机器的解析相互独立，可按机器并行；但不要在同一输出目录并发运行 run_bmc_report.py（会互删 *_bmc.json 并覆盖 HTML）。单机解析为中等 IO（上百文件 + SQLite）。"
+      },
+      "failureHandling": [
+        "解压失败打印警告并按普通目录尝试解析（run_bmc_report.py L73-75）。",
+        "未生成任何机器 JSON 时提示确认根目录/压缩包并 sys.exit(1)（L120-123）。",
+        "传入根目录数多于产出 JSON 数时警告可能存在同机型同 SN 覆盖（L125-127）。",
+        "parsed_files 记录表5-79 关键文件命中/缺失清单，保证可追溯性（SKILL.md L148）。",
+        "health 判定可增量改进：先跑通再调阈值（SKILL.md L149）。",
+        "异常重启需看时间分布（交付窗口 vs 持续到最近）；端口 down 风暴需与 SEL System Restart 对齐；SEL「Sensor access degraded」需与当前 sensor_info 交叉（SKILL.md L190-199）。",
+        "Windows 控制台 UnicodeEncodeError 通过 stdout.reconfigure(encoding='utf-8', errors='replace') 处理（L80-85）。"
+      ],
+      "stats": {
+        "fileCount": 8,
+        "totalBytes": 224242,
+        "subdirectories": [
+          "references",
+          "scripts"
+        ],
+        "excludedDirNames": [
+          ".git",
+          "__pycache__",
+          "node_modules"
+        ],
+        "excluded": {
+          "dirCount": 0,
+          "dirs": [],
+          "fileCount": 0,
+          "bytes": 0,
+          "note": "Pre-existing cache directories (all dated 2026-11-05..2026-11-30, before this read-only survey); excluded from fileCount/totalBytes."
+        },
+        "files": [
+          {
+            "path": "README.md",
+            "bytes": 2721
+          },
+          {
+            "path": "SKILL.md",
+            "bytes": 15511
+          },
+          {
+            "path": "references/file_inventory.md",
+            "bytes": 4268
+          },
+          {
+            "path": "references/judgement.md",
+            "bytes": 5026
+          },
+          {
+            "path": "references/versions.md",
+            "bytes": 2772
+          },
+          {
+            "path": "scripts/generate_bmc_report.py",
+            "bytes": 107732
+          },
+          {
+            "path": "scripts/parse_bmc_collect.py",
+            "bytes": 80300
+          },
+          {
+            "path": "scripts/run_bmc_report.py",
+            "bytes": 5912
+          }
+        ]
+      }
+    },
+    {
+      "name": "issue-analyzer",
+      "dir": "D:\\dsh-plugin\\issue-analyzer",
+      "skillMd": {
+        "path": "D:\\dsh-plugin\\issue-analyzer\\SKILL.md",
+        "bytes": 10542,
+        "sha256": "0FC2E293A50E79AB826A289BE12EA83BC0F6B4D11B4A99F45BB372CAB79674A8",
+        "lineCount": 159,
+        "frontmatter": {
+          "name": "issue-analyzer",
+          "description": "昇腾现网故障日志取证分析（故障类问题，非性能分析）。当用户提供 plog/slog/host/device/framework/dmesg 等日志，排查模型拉起失败、训练/推理中断、算子或驱动报错、服务异常等故障类问题时使用。不用于 Prof 性能分析与瓶颈定位（用 cluster-analysis）、两份 Prof/集群数据对比（单卡用 prof-compare，多卡用 cluster-compare）、环境配置采集与比对（用 ascend-dump-analyzer）、BMC 硬件健康诊断（用 ibmc-analyzer）。"
+        },
+        "frontmatterKeys": [
+          "name",
+          "description"
+        ],
+        "headings": [
+          {
+            "line": 6,
+            "level": 1,
+            "text": "Ascend Field Issue Analyzer（昇腾现网问题分析）"
+          },
+          {
+            "line": 20,
+            "level": 2,
+            "text": "When to Invoke"
+          },
+          {
+            "line": 32,
+            "level": 2,
+            "text": "四条铁律（分析全程必须遵守）"
+          },
+          {
+            "line": 34,
+            "level": 3,
+            "text": "铁律 1：脚本优先，禁止大文件直读"
+          },
+          {
+            "line": 44,
+            "level": 3,
+            "text": "铁律 2：证据链 + 回验闭环（反幻觉）"
+          },
+          {
+            "line": 60,
+            "level": 3,
+            "text": "铁律 3：信息不齐，批量先问"
+          },
+          {
+            "line": 70,
+            "level": 3,
+            "text": "铁律 4：标准化报告输出"
+          },
+          {
+            "line": 76,
+            "level": 2,
+            "text": "工作流（七步）"
+          },
+          {
+            "line": 80,
+            "level": 3,
+            "text": "Step 0 信息核对（问）"
+          },
+          {
+            "line": 85,
+            "level": 3,
+            "text": "Step 1 日志清单（L0）"
+          },
+          {
+            "line": 90,
+            "level": 3,
+            "text": "Step 2 错误面扫描（L1+L2）"
+          },
+          {
+            "line": 95,
+            "level": 3,
+            "text": "Step 3 时间线重建（L3）"
+          },
+          {
+            "line": 100,
+            "level": 3,
+            "text": "Step 4 根因分析"
+          },
+          {
+            "line": 105,
+            "level": 3,
+            "text": "Step 5 证据回验"
+          },
+          {
+            "line": 110,
+            "level": 3,
+            "text": "Step 6 报告生成"
+          },
+          {
+            "line": 115,
+            "level": 2,
+            "text": "log_analyzer.py 速查"
+          },
+          {
+            "line": 129,
+            "level": 2,
+            "text": "与其他技能联动"
+          },
+          {
+            "line": 137,
+            "level": 2,
+            "text": "分析产物目录约定"
+          },
+          {
+            "line": 154,
+            "level": 2,
+            "text": "重要注意事项"
+          }
+        ]
+      },
+      "description": "昇腾现网故障日志取证分析（故障类问题，非性能分析）。当用户提供 plog/slog/host/device/framework/dmesg 等日志，排查模型拉起失败、训练/推理中断、算子或驱动报错、服务异常等故障类问题时使用。不用于 Prof 性能分析与瓶颈定位（用 cluster-analysis）、两份 Prof/集群数据对比（单卡用 prof-compare，多卡用 cluster-compare）、环境配置采集与比对（用 ascend-dump-analyzer）、BMC 硬件健康诊断（用 ibmc-analyzer）。",
+      "applicableScenarios": [
+        "昇腾现网故障日志取证分析（故障类问题，非性能分析）（SKILL.md L3）。",
+        "用户提供 plog/slog/host/device/framework/dmesg 等日志，排查模型拉起失败、训练/推理中断、算子或驱动报错、服务异常（SKILL.md L3、L8）。",
+        "用户描述现网问题现象，需要基于日志定位；用户要求产出问题分析报告（SKILL.md L23-24）。",
+        "输出带完整证据链、经过回验的 Markdown 分析报告（SKILL.md L8）。"
+      ],
+      "notFor": [
+        "Prof 性能分析与瓶颈定位 → cluster-analysis（SKILL.md L3）。",
+        "两份 Prof/集群数据对比 → 单卡用 prof-compare，多卡用 cluster-compare（SKILL.md L3）。",
+        "环境配置采集与比对 → ascend-dump-analyzer（SKILL.md L3、L29）。",
+        "BMC 硬件健康诊断 → ibmc-analyzer（SKILL.md L3）。",
+        "CPU/Host 侧性能瓶颈定位（怀疑 Host 拖慢设备）→ cpu-host-performance（SKILL.md L30）。"
+      ],
+      "triggerConditions": [
+        "用户提供昇腾现网日志包（plog/slog/host/device 日志、框架日志、dmesg 等）要求分析（SKILL.md L22）。",
+        "用户描述现网问题现象（模型拉起失败、训练/推理中断、服务异常等），需要基于日志定位（SKILL.md L23）。",
+        "用户要求产出问题分析报告（SKILL.md L24）。"
+      ],
+      "triggerWords": [
+        "plog 分析",
+        "日志定位",
+        "现网问题",
+        "训练中断排查",
+        "拉起失败",
+        "推理中断",
+        "算子报错",
+        "驱动报错",
+        "服务异常",
+        "slog",
+        "dmesg",
+        "issue-analyzer"
+      ],
+      "inputs": {
+        "dataTypes": [
+          "plog（平台日志，host/device 分文件）",
+          "slog 相关日志、device 日志（文件名含 device-<id>）、host 日志",
+          "dmesg / 内核日志（/var/log/messages）",
+          "训练框架日志（nohup/screen/torchrun 输出、各 rank 日志、rank_*/ 目录）",
+          "HCCL/分布式日志、推理服务日志（MindIE/vLLM）",
+          "npu-smi 输出（现场命令，非日志文件）"
+        ],
+        "required": [
+          "现网日志目录/日志包（文本日志即可，不强制依赖特定工具）（README L22、L25）。"
+        ],
+        "optional": [
+          "问题描述：现象、问题首次发生时间（精确到分钟）、持续时长、频率（必现/偶发）、任务名。",
+          "范围：单卡/单机/多机、哪些节点/卡受影响。",
+          "环境：硬件型号、驱动/固件/CANN/框架版本、组网、是否容器。",
+          "已采取措施与复现方式（analysis-strategy.md L9-16）。"
+        ]
+      },
+      "outputs": {
+        "files": [
+          "analysis_out/case_info.md（Step 0）",
+          "analysis_out/manifest.json / manifest.md（Step 1 日志清单）",
+          "analysis_out/hits.json / hits.md（Step 2 错误提取）",
+          "analysis_out/stats.md（Step 2 聚合分布）",
+          "analysis_out/timeline.md（Step 3 时间线）",
+          "analysis_out/root_cause_notes.md（Step 4 中间笔记，不直接交付）",
+          "analysis_out/evidence.json（Step 5 证据登记表）",
+          "analysis_out/verify_result.json / verify_result.md（Step 5 回验结果）",
+          "analysis_out/report_<问题简称>_<日期>.md（Step 6 最终报告）"
+        ],
+        "reports": [
+          "Markdown 分析报告（references/report-template.md）：结论摘要（TL;DR）、问题描述、分析范围、关键问题点（证据表）、问题发生过程（时间线表 + Mermaid 图）、根因分析（含已排除假设）、解决方案（含验证方法）、问题总结、附录（SKILL.md L72-74）。",
+          "每个关键问题点带三级置信度标注：[已验证] / [推断] / [待确认]（SKILL.md L49-52）。",
+          "报告用 computer:// 链接交付用户（SKILL.md L112）。"
+        ],
+        "directories": [
+          "analysis_out/（所有分析产物落盘的工作目录，SKILL.md L42、L137-150）"
+        ]
+      },
+      "workflow": [
+        "四条铁律（全程遵守）：1 脚本优先、禁止大文件直读（单文件 >2MB 或 >10000 行禁止直接 Read）；2 证据链 + 回验闭环；3 信息不齐批量先问；4 标准化报告输出（SKILL.md L32-74）。",
+        "Step 0 信息核对（问）：按启动清单核对，阻塞性缺失一次性批量提问并等待，非阻塞标注假设继续 → case_info.md（SKILL.md L80-83）。",
+        "Step 1 日志清单（L0）：log_analyzer.py scan 生成 manifest，检查时间窗覆盖与关键日志缺口 → manifest.{json,md}（SKILL.md L85-88）。",
+        "Step 2 错误面扫描（L1+L2）：从 fault-patterns.md 选关键字叠加默认模式 → extract（带时间窗）→ stats 看分布 → hits.{json,md}、stats.md（SKILL.md L90-93）。",
+        "Step 3 时间线重建（L3）：对重点命中用 context 取上下文 → 跨文件按时间排序 → 定位「第一个错误」；多机先做时钟对齐检查 → timeline.md（SKILL.md L95-98）。",
+        "Step 4 根因分析：模式匹配 + 补充取证，区分日志事实与经验解读；日志不足列出补充清单 → root_cause_notes.md（SKILL.md L100-103）。",
+        "Step 5 证据回验：整理 evidence.json → verify 逐条核对 → 按回验结果定级置信度 → evidence.json、verify_result.{json,md}（SKILL.md L105-108）。",
+        "Step 6 报告生成：按 report-template.md 生成报告并用 computer:// 链接交付（SKILL.md L110-113）。",
+        "流程节奏：每个阶段结束向用户简报关键发现（1~3 句）后自动继续；仅 Step 0 阻塞性缺失时等待（SKILL.md L78）。"
+      ],
+      "scripts": [
+        {
+          "path": "scripts/log_analyzer.py",
+          "bytes": 37107,
+          "purpose": "预置通用分析脚本（零依赖）：scan 目录清单、extract 错误提取（19 个默认模式 + 关键字 + 自定义正则 + 时间窗）、stats 聚合分布、context 聚焦取证、verify 证据回验。",
+          "interpreter": "python3（Python 3.7+，零依赖）",
+          "invocation": "python <本技能目录>/scripts/log_analyzer.py <command> [options]；scan --dir --depth --out --md；extract --dir/--files --since --until --keywords --patterns --no-default --top --out --md；stats --hits hits.json --bucket 1m/10m/1h/1d --md；context --file --line N（或 --regex R --nth K）--before --after；verify --evidence evidence.json [--root 日志包根目录] --md",
+          "environment": "仅标准库（argparse、gzip、io、json、os、re、sys、collections、datetime）；自动识别多种时间戳格式；无时间戳行在时间窗过滤时继承上文最近时间戳。"
+        }
+      ],
+      "pythonDependencies": {
+        "requirementsTxt": [],
+        "requirementsTxtNote": "目录内没有 requirements.txt / pyproject.toml / setup.py。",
+        "thirdParty": [],
+        "stdlibOnly": true,
+        "notes": "log_analyzer.py 零依赖（Python 3.7+），只用标准库；支持 gzip 压缩日志。"
+      },
+      "references": [
+        {
+          "path": "references/analysis-strategy.md",
+          "bytes": 8262,
+          "purpose": "Step 0 启动信息清单（阻塞/非阻塞）、四层处理管线（L0–L3）、脚本参数规范、证据回验规范。"
+        },
+        {
+          "path": "references/fault-patterns.md",
+          "bytes": 8324,
+          "purpose": "常见故障模式库（特征关键字 + 排查路径 + 常见根因）；定位声明：是排查线索库，不是结论库。"
+        },
+        {
+          "path": "references/log-structure.md",
+          "bytes": 7867,
+          "purpose": "昇腾日志结构知识、时间戳格式家族、多机时钟对齐、现场采集命令。"
+        },
+        {
+          "path": "references/report-template.md",
+          "bytes": 8869,
+          "purpose": "MD 分析报告模板（最终交付格式，含 {{占位符}} 与写作要求注释）。"
+        },
+        {
+          "path": "README.md",
+          "bytes": 2894,
+          "purpose": "应用场景、输入获取、输出成果、流程图、样例提示词与四条铁律摘要。"
+        }
+      ],
+      "assets": [],
+      "reportTemplates": [
+        {
+          "path": "references/report-template.md",
+          "type": "markdown",
+          "purpose": "最终交付的 Markdown 分析报告模板（复制到 analysis_out/report_<问题简称>_<日期>.md，替换占位符，删除注释）。"
+        }
+      ],
+      "relations": {
+        "notFor": [
+          {
+            "skill": "cluster-analysis",
+            "reason": "Prof 性能分析与瓶颈定位用 cluster-analysis（SKILL.md L3）。"
+          },
+          {
+            "skill": "prof-compare",
+            "reason": "单卡两份 Prof 对比用 prof-compare（SKILL.md L3）。"
+          },
+          {
+            "skill": "cluster-compare",
+            "reason": "多卡两份集群数据对比用 cluster-compare（SKILL.md L3）。"
+          },
+          {
+            "skill": "ascend-dump-analyzer",
+            "reason": "环境配置采集与比对用 ascend-dump-analyzer（SKILL.md L3、L29）。"
+          },
+          {
+            "skill": "ibmc-analyzer",
+            "reason": "BMC 硬件健康诊断用 ibmc-analyzer（SKILL.md L3）。"
+          },
+          {
+            "skill": "cpu-host-performance",
+            "reason": "CPU/Host 侧性能瓶颈定位用 cpu-host-performance（SKILL.md L30）。"
+          }
+        ],
+        "prerequisites": [],
+        "successors": [],
+        "related": [
+          {
+            "skill": "ascend-dump-analyzer",
+            "reason": "需要环境版本/配置信息佐证版本类问题时联动（用户有 dump JSON 直接用，没有则引导采集）（SKILL.md L133）。"
+          },
+          {
+            "skill": "cpu-host-performance",
+            "reason": "日志指向 host 侧性能/调度问题且文本证据不足时联动（需用户提供 ftrace/trace 采集数据）（SKILL.md L134）。"
+          }
+        ]
+      },
+      "preconditions": [
+        "日志文本可读（目录或日志包）；原始日志一律只读（SKILL.md L152）。",
+        "Python 3.7+ 运行 log_analyzer.py；analysis_out/ 可写。",
+        "Step 0 阻塞性缺失（完全没有现象、日志覆盖数天但没有问题时间窗口、不知道单机还是集群）需用户答复后才继续（SKILL.md L64-66）。",
+        "单文件 >2MB 或 >10000 行禁止直接 Read，必须通过脚本处理（SKILL.md L38）。",
+        "已知问题时间点时先用 --since/--until 把分析收敛到 ±10 分钟窗口（SKILL.md L41）。"
+      ],
+      "risks": [
+        "原始日志只读；所有产物写入独立目录 analysis_out/，绝不修改、移动、删除原始日志（SKILL.md L152）。",
+        "大日志扫描 IO 高（MB~GB 级）；直接读取会耗尽上下文（SKILL.md L36）。",
+        "无删除、安装依赖或系统修改操作；只给回验/采集命令，不自动执行修复。",
+        "引用原文必须逐字复制（可截断但不得改写）；日志事实与经验解读必须分层（SKILL.md L57-58）。"
+      ],
+      "standalone": {
+        "supported": true,
+        "notes": "log_analyzer.py 单文件零依赖可独立运行；但最终报告由 agent 按 references/report-template.md 生成，脚本本身不产出报告。"
+      },
+      "parallel": {
+        "suitable": true,
+        "notes": "不同日志包/案例可并行；同一案例内 L0→L3 有顺序依赖（scan → extract → stats → context → verify）。单进程扫描 GB 级日志 IO 密集，避免同盘过多并发。"
+      },
+      "failureHandling": [
+        "阻塞性缺失 → 一次性批量提问（说明每项用途）并等待；非阻塞缺失 → 显式标注「当前假设：xxx」继续，并在报告「待确认事项」回收（SKILL.md L64-66）。",
+        "证据未通过 verify 回验 → 降级为 [待确认] 并在报告中说明原因（SKILL.md L53）。",
+        "找不到证据就写「未找到直接证据」，不允许脑补问题点（SKILL.md L55）。",
+        "错误码含义不确定时保留原文并标注「含义待查证」，禁止编造解释（SKILL.md L56）。",
+        "日志不足（如只有 plog 没有框架日志）→ 向用户列出需补充的日志清单 + 现场采集命令（SKILL.md L68）。",
+        "日志不覆盖问题时间窗 → 停止下钻，向用户索取对应时段日志（analysis-strategy.md L39）。",
+        "中断类问题优先找「第一个异常」；超时报错的节点往往不是根因节点（SKILL.md L159）。",
+        "fault-patterns.md 是排查线索库，不是结论库，任何模式命中仍需日志证据支撑（SKILL.md L158）。"
+      ],
+      "stats": {
+        "fileCount": 7,
+        "totalBytes": 83865,
+        "subdirectories": [
+          "references",
+          "scripts"
+        ],
+        "excludedDirNames": [
+          ".git",
+          "__pycache__",
+          "node_modules"
+        ],
+        "excluded": {
+          "dirCount": 0,
+          "dirs": [],
+          "fileCount": 0,
+          "bytes": 0,
+          "note": "Pre-existing cache directories (all dated 2026-11-05..2026-11-30, before this read-only survey); excluded from fileCount/totalBytes."
+        },
+        "files": [
+          {
+            "path": "README.md",
+            "bytes": 2894
+          },
+          {
+            "path": "SKILL.md",
+            "bytes": 10542
+          },
+          {
+            "path": "references/analysis-strategy.md",
+            "bytes": 8262
+          },
+          {
+            "path": "references/fault-patterns.md",
+            "bytes": 8324
+          },
+          {
+            "path": "references/log-structure.md",
+            "bytes": 7867
+          },
+          {
+            "path": "references/report-template.md",
+            "bytes": 8869
+          },
+          {
+            "path": "scripts/log_analyzer.py",
+            "bytes": 37107
+          }
+        ]
+      }
+    },
+    {
+      "name": "prof-compare",
+      "dir": "D:\\dsh-plugin\\prof-compare",
+      "skillMd": {
+        "path": "D:\\dsh-plugin\\prof-compare\\SKILL.md",
+        "bytes": 20367,
+        "sha256": "5E7B20A9CD3A7E8DCB20DD69AFCD3D6F9B98997081AD9E71271FA2A3F359A286",
+        "lineCount": 265,
+        "frontmatter": {
+          "name": "prof-compare",
+          "description": "比对两份单卡 Prof，支持 GPU JSON trace 与 NPU profiler DB 或文本导出，也支持两侧 NPU 独立选择 DB 或文本。生成含 Host 算子、Device kernel Top 15 和单次执行明细的综合报告，支持张量及 AIC/AIV 指标、异名与拆核匹配和已有 compare xlsx 的分析翻译。"
+        },
+        "frontmatterKeys": [
+          "name",
+          "description"
+        ],
+        "headings": [
+          {
+            "line": 6,
+            "level": 1,
+            "text": "Prof Compare"
+          },
+          {
+            "line": 8,
+            "level": 2,
+            "text": "功能概述"
+          },
+          {
+            "line": 10,
+            "level": 3,
+            "text": "基线与比对"
+          },
+          {
+            "line": 16,
+            "level": 3,
+            "text": "综合报告中的 Host 算子、Device kernel Top 15 与单次执行"
+          },
+          {
+            "line": 56,
+            "level": 3,
+            "text": "综合比对与 xlsx 分析"
+          },
+          {
+            "line": 67,
+            "level": 2,
+            "text": "使用方法"
+          },
+          {
+            "line": 69,
+            "level": 3,
+            "text": "模式一：直接比对两张 Prof（自动调用 compare）"
+          },
+          {
+            "line": 115,
+            "level": 3,
+            "text": "模式二：分析已有 compare 结果 xlsx"
+          },
+          {
+            "line": 125,
+            "level": 2,
+            "text": "文件结构"
+          },
+          {
+            "line": 153,
+            "level": 2,
+            "text": "compare 常用参数速查（用于 --compare_args）"
+          },
+          {
+            "line": 173,
+            "level": 2,
+            "text": "各 Sheet 分析思路"
+          },
+          {
+            "line": 175,
+            "level": 3,
+            "text": "1. OverallMetrics（总体性能比对）"
+          },
+          {
+            "line": 182,
+            "level": 3,
+            "text": "2. OperatorCompareStatistic（算子统计比对）"
+          },
+          {
+            "line": 187,
+            "level": 3,
+            "text": "3. OperatorCompare（算子明细比对）"
+          },
+          {
+            "line": 192,
+            "level": 3,
+            "text": "4. ModuleCompareStatistic（模块统计比对）"
+          },
+          {
+            "line": 197,
+            "level": 3,
+            "text": "5. ModuleCompare（模块明细比对）"
+          },
+          {
+            "line": 202,
+            "level": 3,
+            "text": "6. CommunicationCompare（通信比对）"
+          },
+          {
+            "line": 207,
+            "level": 3,
+            "text": "7. MemoryCompareStatistic（内存统计比对）"
+          },
+          {
+            "line": 212,
+            "level": 3,
+            "text": "8. MemoryCompare（内存明细比对）"
+          },
+          {
+            "line": 217,
+            "level": 3,
+            "text": "9. KernelCompare（Kernel比对）"
+          },
+          {
+            "line": 229,
+            "level": 3,
+            "text": "10. KernelTypeCompare（Kernel类型比对）"
+          },
+          {
+            "line": 234,
+            "level": 3,
+            "text": "11. ApiCompare（API比对）"
+          },
+          {
+            "line": 239,
+            "level": 2,
+            "text": "异常处理"
+          },
+          {
+            "line": 250,
+            "level": 2,
+            "text": "输出件"
+          },
+          {
+            "line": 259,
+            "level": 2,
+            "text": "分析方法论"
+          }
+        ]
+      },
+      "description": "比对两份单卡 Prof，支持 GPU JSON trace 与 NPU profiler DB 或文本导出，也支持两侧 NPU 独立选择 DB 或文本。生成含 Host 算子、Device kernel Top 15 和单次执行明细的综合报告，支持张量及 AIC/AIV 指标、异名与拆核匹配和已有 compare xlsx 的分析翻译。",
+      "applicableScenarios": [
+        "比对两份单卡 Prof：GPU JSON trace 与 NPU profiler DB 或文本导出；也支持两侧 NPU 独立选择 DB 或文本（SKILL.md L3）。",
+        "生成含 Host 算子、Device kernel Top 15 和单次执行明细的综合报告，支持张量及 AIC/AIV 指标、异名与拆核匹配（SKILL.md L3、L16-54）。",
+        "已有 compare xlsx 的分析翻译（模式二）（SKILL.md L3、L59、L115-122）。",
+        "典型场景：GPU→NPU 迁移性能评估、NPU 版本升级前后对比、优化前后对比、已有 compare 结果分析（README L13-18）。"
+      ],
+      "notFor": [
+        "两份集群级（多卡）Prof 数据比对 → cluster-compare（cluster-compare SKILL.md L3）。",
+        "单份数据的独立性能分析 → cluster-analysis。",
+        "现网故障排查 → issue-analyzer。",
+        "MindSpore 不支持算子/内存比对（对应 Sheet 不存在属正常现象，README L63）。"
+      ],
+      "triggerConditions": [
+        "用户提供两份 Prof 目录（-d 待比对 + -bp 基准）要求比对（README L36-38）。",
+        "用户已持有 compare 输出的 performance_comparison_result_*.xlsx，需要解析、可视化或翻译为中文（README L38）。",
+        "用户要求 GPU vs NPU / NPU vs NPU 的算子级、Kernel 级、单次执行级细粒度对比。"
+      ],
+      "triggerWords": [
+        "对比这两份 prof",
+        "GPU vs NPU",
+        "NPU vs NPU",
+        "prof 比对",
+        "算子比对",
+        "Kernel 比对",
+        "单次执行",
+        "compare xlsx",
+        "performance_comparison_result",
+        "迁移性能评估",
+        "prof-compare",
+        "msprof-analyze compare"
+      ],
+      "inputs": {
+        "dataTypes": [
+          "NPU（TorchNPU）：*_ascend_pt/ 目录（ASCEND_PROFILER_OUTPUT 内含 kernel_details.csv、operator_details.csv、op_statistic.csv、trace_view.json 或 ascend_pytorch_profiler_{rank}.db / analysis.db）",
+          "NPU（MindSpore）：profiler/{rank-*}_{timestamps}_ascend_ms/ 目录",
+          "NPU 单个 profiler 主库文件（ascend_pytorch_profiler_0.db）",
+          "GPU：torch.profiler 导出的 *.pt.trace.json（Chrome trace）、.json.gz，或只含一个 rank 的 pt.trace 目录",
+          "已有 compare 结果：performance_comparison_result_*.xlsx",
+          "可选：界面导出的 kernel 排名 CSV（operator_detail_group_by_Operator Type_*.csv）、host 异名别名 aliases.json"
+        ],
+        "required": [
+          "模式一（直比）：-d / --profiling_path（比对侧）与 -bp / --benchmark_profiling_path（基线侧）（SKILL.md L90-93）。",
+          "模式二（xlsx 分析）：一份 performance_comparison_result_*.xlsx（SKILL.md L119）。"
+        ],
+        "optional": [
+          "--auto-base（按 E2E 较短侧定基线）、--base-label / --compare-label、-o / --output（默认 ./compare_output_<时间戳>）。",
+          "--compare_args（透传 compare 参数，如 \"--enable_operator_compare --use_input_shape\"、\"--base_step=1 --comparison_step=1\"）。",
+          "--host-kernel、--npu-top-csv、--host-aliases、--compare_only、--skip_install、--msprof。",
+          "采集建议：profile_memory=True、record_shapes=True；建议只采集一个 step（README L72、L96）。"
+        ]
+      },
+      "outputs": {
+        "files": [
+          "performance_comparison_result_<时间戳>.xlsx（仅模式一：msprof-analyze compare 原始结果）",
+          "compare_analysis_result.json（中间件 JSON：所有 Sheet 的结构化分析结果，metadata.comparison 记录两侧身份，host_kernel.side_roles 记录热点左右角色）",
+          "compare_analysis_report.html（改善亮点/劣化风险双维度可视化报告）",
+          "chinese_xlsx/compare_chinese_result.xlsx（中文表头，多 Sheet 标签页，含热点与「Kernel归属覆盖」「跨平台框架分组」）",
+          "chinese_xlsx/chinese_csv/*.csv（每个 Sheet 一个独立 CSV，与 xlsx 同步生成）"
+        ],
+        "reports": [
+          "HTML 报告：侧栏进入 Host 框架算子、Device kernel Top 15、单次执行比对；Top 15 以左侧 NPU 累计 device 耗时排序，按 (Type, Accelerator Core) 分组；单次明细共 47 项（执行信息、输入输出张量、34 项 AIC/AIV 计数器）（SKILL.md L35-54）。",
+          "差值口径：总体性能与 NPU/NPU 热点用 -d − -bp；NPU/GPU 热点与单次执行固定 NPU − GPU（SKILL.md L14）。",
+          "中文 xlsx：英文表头翻译为中文，多 Sheet 标签页 + 同步 CSV（SKILL.md L65）。"
+        ],
+        "directories": [
+          "./compare_output_<时间戳>/（默认输出目录，可用 -o 自定义）",
+          "<输出目录>/chinese_xlsx/ 与 chinese_xlsx/chinese_csv/"
+        ]
+      },
+      "workflow": [
+        "模式一（综合比对）：run_compare.py 校验两侧 Prof → 检测/安装 msprof-analyze（已安装→直接用；未安装→pip install msprof-analyze）→ msprof-analyze compare 生成 performance_comparison_result_*.xlsx → 原始明细提取（Host 算子 / Device kernel Top 15 / 单次执行序列，host_kernel.py）→ main_analyzer.analyze() 逐 Sheet 解析（8 个解析器、11 类表）→ 中间件 JSON → HTML 报告 → 中文 xlsx + CSV（SKILL.md L69-113；README L117-145）。",
+        "模式二（xlsx 分析）：main_analyzer.py 直接解析已有 xlsx → JSON → HTML → 中文 xlsx/CSV（SKILL.md L115-122）。",
+        "基线与标签：未指定基线时 --auto-base 取 E2E 更短侧；报告用「基线 · NPU 0」「比对 · GPU 0」短标签，同号卡有歧义时用主机名或运行目录名区分（SKILL.md L12-13）。",
+        "跨平台 Kernel 框架归属：用「Kernel归属覆盖」区分唯一 CUDA launch、ac2g flow、直接 CPU 算子、CUDA Graph 重放；NPU 优先 TASK → CONNECTION_IDS → PYTORCH_API（SKILL.md L41-46）。",
+        "单次执行比对：在 HTML 依次选择算子类型、具体实现、执行序号；两端按 device 开始时间各自独立编号并排（SKILL.md L48-54）。",
+        "各 Sheet 分析思路：OverallMetrics 定界 → Operator/Module/Kernel/Communication/Memory/Api 统计与明细定位 → 下钻根因（SKILL.md L173-237；references/analysis_methodology.md）。"
+      ],
+      "scripts": [
+        {
+          "path": "scripts/run_compare.py",
+          "bytes": 20584,
+          "purpose": "模式一直比编排：校验路径、检测/自动安装 msprof-analyze、调用 msprof-analyze compare、自动定位 xlsx 并进入分析。",
+          "interpreter": "python（#!/usr/bin/env python）",
+          "invocation": "python scripts/run_compare.py -d \"<待比对>\" -bp \"<基准>\" -o \"<报告目录>\" [--msprof] [--auto-base] [--base-label \"旧版\"] [--compare-label \"新版\"] [--compare_args \"...\"] [--host-kernel] [--npu-top-csv <csv>] [--host-aliases aliases.json] [--compare_only] [--skip_install]",
+          "environment": "Python 3 + openpyxl（延迟导入 L295）+ 外部 msprof-analyze（CLI 或 python -m msprof_analyze.cli.entrance）；未安装时 pip install msprof-analyze（PyPI，Python ≥3.7，建议 3.9+）。"
+        },
+        {
+          "path": "scripts/main_analyzer.py",
+          "bytes": 14343,
+          "purpose": "主调度脚本（两模式共用 analyze()）：读取 compare xlsx → 11 个 Sheet 解析器 → 中间件 JSON → HTML → 中文 CSV/xlsx。",
+          "interpreter": "python",
+          "invocation": "python scripts/main_analyzer.py <xlsx_file_path> [-o <output_dir>] [--base-label \"旧版\"] [--compare-label \"新版\"]",
+          "environment": "Python 3 + openpyxl（顶层导入 L24，缺失即 ImportError）。"
+        },
+        {
+          "path": "scripts/html_generator.py",
+          "bytes": 37786,
+          "purpose": "HTML 报告生成器：把中间件 JSON 渲染为自包含 HTML（内联 report.css、report_layout.js 与单次执行面板）。",
+          "interpreter": "python（模块）",
+          "invocation": "被 main_analyzer.py 调用",
+          "environment": "标准库；读取同目录 report.css、report_layout.js（L98-99）。"
+        },
+        {
+          "path": "scripts/host_kernel.py",
+          "bytes": 18890,
+          "purpose": "原始热点对照：Host 框架算子与 Device kernel 热点（compare_gpu / compare_npus）。",
+          "interpreter": "python（模块）",
+          "invocation": "被 run_compare.py / main_analyzer.py 调用",
+          "environment": "标准库；依赖 cross_trace、npu_source、kernel_execution。"
+        },
+        {
+          "path": "scripts/host_kernel_report.py",
+          "bytes": 10836,
+          "purpose": "Host / Device 热点表的 HTML 与工作表渲染。",
+          "interpreter": "python（模块）",
+          "invocation": "被 html_generator.py / csv_translator.py / kernel_execution.py 调用",
+          "environment": "标准库（html.escape）。"
+        },
+        {
+          "path": "scripts/kernel_attribution.py",
+          "bytes": 20221,
+          "purpose": "跨平台 Kernel 框架归属（NPU TASK→CONNECTION_IDS→PYTORCH_API；GPU CUDA launch / ac2g flow / CUDA Graph）。",
+          "interpreter": "python（模块）",
+          "invocation": "被 host_kernel.py / cross_trace.py 调用",
+          "environment": "标准库。"
+        },
+        {
+          "path": "scripts/kernel_execution.py",
+          "bytes": 11940,
+          "purpose": "按类型与实现构建两端执行序列（单次执行比对），读取 execution_panel.html 模板。",
+          "interpreter": "python（模块）",
+          "invocation": "被 host_kernel.py / html_generator.py 调用",
+          "environment": "标准库（sqlite3、decimal）；读取同目录 execution_panel.html（L257）。"
+        },
+        {
+          "path": "scripts/kernel_sheets.py",
+          "bytes": 2799,
+          "purpose": "Kernel 相关工作表的核对与补写。",
+          "interpreter": "python（模块）",
+          "invocation": "被 main_analyzer.py 调用",
+          "environment": "openpyxl（顶层导入 L2）。"
+        },
+        {
+          "path": "scripts/cross_trace.py",
+          "bytes": 16177,
+          "purpose": "跨 trace/DB 的 kernel 行读取与配对（GPU JSON/gzip、NPU DB/CSV），异名与拆核匹配。",
+          "interpreter": "python（模块）",
+          "invocation": "被 host_kernel.py / kernel_execution.py / run_compare.py 调用",
+          "environment": "标准库（csv、gzip、json、decimal）。"
+        },
+        {
+          "path": "scripts/npu_source.py",
+          "bytes": 6481,
+          "purpose": "定位单卡导出，读取 DB 框架事件（PYTORCH_API/CONNECTION_IDS）与设备任务（TASK）。",
+          "interpreter": "python（模块）",
+          "invocation": "被多个模块导入",
+          "environment": "标准库（sqlite3、csv、decimal）。"
+        },
+        {
+          "path": "scripts/profile_identity.py",
+          "bytes": 8808,
+          "purpose": "两侧身份识别（rank、step、主机名、标签）与 xlsx 表头映射。",
+          "interpreter": "python（模块）",
+          "invocation": "被 run_compare.py / main_analyzer.py / csv_translator.py 导入",
+          "environment": "标准库。"
+        },
+        {
+          "path": "scripts/csv_translator.py",
+          "bytes": 9802,
+          "purpose": "中文翻译器：英文表头 xlsx → 中文 xlsx + 同步 CSV。",
+          "interpreter": "python（模块）",
+          "invocation": "被 main_analyzer.py 调用",
+          "environment": "openpyxl（顶层导入 L13-15）。"
+        },
+        {
+          "path": "scripts/parsers/（__init__.py, common.py, overall_metrics.py, operator.py, module.py, memory.py, kernel.py, communication.py, api_compare.py）",
+          "bytes": 39169,
+          "purpose": "8 个解析器模块，覆盖 11 类 Sheet（总体/算子/模块/内存/Kernel/通信/API）。",
+          "interpreter": "python（包）",
+          "invocation": "被 main_analyzer.py 导入",
+          "environment": "标准库。"
+        },
+        {
+          "path": "tests/（test_kernel_attribution.py, test_profile_identity.py）",
+          "bytes": 17823,
+          "purpose": "归属与身份识别的单元测试（unittest）。",
+          "interpreter": "python",
+          "invocation": "python -m unittest discover -s tests -v",
+          "environment": "需要 openpyxl。"
+        },
+        {
+          "path": "(外部) msprof-analyze",
+          "bytes": 0,
+          "purpose": "模式一调用 msprof-analyze compare 生成 performance_comparison_result_*.xlsx。",
+          "interpreter": "外部可执行文件 / PyPI 包",
+          "invocation": "msprof-analyze compare -d <待比对> -bp <基准> -o <输出>（由 run_compare.py 构造）；安装：pip install msprof-analyze",
+          "environment": "Python ≥3.7（建议 3.9+）；--skip_install 时未安装则报错退出；自动安装失败提示手动安装。"
+        }
+      ],
+      "pythonDependencies": {
+        "requirementsTxt": [],
+        "requirementsTxtNote": "目录内没有 requirements.txt / pyproject.toml / setup.py；openpyxl 依赖未随 skill 声明或分发。",
+        "thirdParty": [
+          "openpyxl（必需：main_analyzer.py L24、csv_translator.py L13-15、kernel_sheets.py L2、run_compare.py L295、tests）",
+          "msprof-analyze（外部 PyPI 包，模式一需要；模式二不需要）"
+        ],
+        "stdlibOnly": false,
+        "notes": "除 openpyxl 外只用标准库（argparse、csv、glob、gzip、json、importlib.util、math、os、shlex、shutil、subprocess、sqlite3、decimal、tempfile、contextlib、datetime、pathlib、typing）。"
+      },
+      "references": [
+        {
+          "path": "references/analysis_methodology.md",
+          "bytes": 17720,
+          "purpose": "分析方法论：各 Sheet 指标详解、综合分析决策树（定界→定位→下钻）、常见场景解读、单位与比率速查表、跨平台 Kernel 归属方法。"
+        },
+        {
+          "path": "references/compare_quickstart.md",
+          "bytes": 4177,
+          "purpose": "compare 参数速查与 Prof 数据准备要求（数据格式校验、--compare_args 选择）。"
+        },
+        {
+          "path": "README.md",
+          "bytes": 11483,
+          "purpose": "应用场景、输入要求、输出件、流程图、脚本一览与样例提示词。"
+        }
+      ],
+      "assets": [
+        {
+          "path": "scripts/execution_panel.html",
+          "bytes": 7614,
+          "purpose": "单次执行交互表模板（kernel_execution.py L257 读取）。"
+        },
+        {
+          "path": "scripts/report.css",
+          "bytes": 11949,
+          "purpose": "HTML 报告样式（html_generator.py 内联）。"
+        },
+        {
+          "path": "scripts/report_layout.js",
+          "bytes": 1899,
+          "purpose": "报告布局脚本（侧栏收起、窄窗口目录）。"
+        }
+      ],
+      "reportTemplates": [
+        {
+          "path": "scripts/execution_panel.html",
+          "type": "html",
+          "purpose": "单次执行比对面板模板（47 项字段、逐字段对照/每项并列）。"
+        },
+        {
+          "path": "scripts/report.css + scripts/report_layout.js",
+          "type": "html",
+          "purpose": "报告样式与布局脚本，由 html_generator.py 内联为自包含 HTML。"
+        },
+        {
+          "path": "(无 Markdown 模板)",
+          "type": "markdown",
+          "purpose": "交付物为 HTML + JSON + 中文 xlsx/CSV，无 Markdown 报告。"
+        }
+      ],
+      "relations": {
+        "notFor": [
+          {
+            "skill": "cluster-compare",
+            "reason": "两份集群级（多卡）Prof 数据比对用 cluster-compare（cluster-compare SKILL.md L3）。"
+          },
+          {
+            "skill": "cluster-analysis",
+            "reason": "单份数据的独立分析用 cluster-analysis（cluster-compare SKILL.md L3）。"
+          },
+          {
+            "skill": "issue-analyzer",
+            "reason": "现网故障排查用 issue-analyzer（cluster-compare SKILL.md L3）。"
+          }
+        ],
+        "prerequisites": [],
+        "successors": [],
+        "related": [
+          {
+            "skill": "cluster-analysis",
+            "reason": "cluster-analysis 内置 scripts/prof_compare/（本 skill 脚本的同源分支副本，经 vendor_bridge.py 调用；其 xlsx 读写用标准库实现，不依赖 openpyxl）。"
+          },
+          {
+            "skill": "cluster-compare",
+            "reason": "同属 Prof 比对；本 skill 面向单卡/单机算子级细粒度比对，cluster-compare 面向集群级多卡指标比对。"
+          }
+        ]
+      },
+      "preconditions": [
+        "Python 3 与 openpyxl（未随 skill 分发）。",
+        "模式一需要 msprof-analyze（run_compare.py 自动检测/安装；--skip_install 时未安装则报错退出）。",
+        "NPU 路径指定到 *_ascend_pt（TorchNPU）或 *_ascend_ms（MindSpore）层级，目录内含 ASCEND_PROFILER_OUTPUT（Text 或 Db 均可，同时存在时优先 Db）。",
+        "GPU 为 torch profiler 导出目录（含 *.pt.trace.json）或 JSON/JSON.gz。",
+        "建议只采集一个 step；多 step 用 --compare_args \"--base_step=1 --comparison_step=1\" 固定。",
+        "完整 msprof 工作表需要 trace 或 profiler 主库；analysis.db 单独提供时缺少框架和任务明细。"
+      ],
+      "risks": [
+        "run_compare.py 会自动执行 pip install msprof-analyze（修改 Python 环境，需要网络；--skip_install 可禁用）。",
+        "msprof-analyze compare 对大数据耗时（算子/内存比对「较耗时」，建议单 step 数据）。",
+        "读取大 trace JSON（支持 .json.gz）与 profiler DB（sqlite3 只读）；内存占用随数据规模增长。",
+        "写操作仅限输出目录（默认 ./compare_output_<时间戳>）；不修改输入 Prof。",
+        "并发执行多个 run_compare.py 时若同时触发 pip install 可能冲突。"
+      ],
+      "standalone": {
+        "supported": true,
+        "notes": "scripts/ 自包含：模式二仅需 Python + openpyxl；模式一还需 msprof-analyze（自动安装）。run_compare.py 声明不依赖任何本地 msprof-analyze 项目文件。"
+      },
+      "parallel": {
+        "suitable": true,
+        "notes": "可对不同 Prof 对并行（各自写独立的时间戳输出目录）；同一对重复运行无输出冲突。但 msprof compare 与原始明细提取为 CPU/内存密集（大 trace/DB），并行需评估内存；避免并发触发自动 pip install。"
+      },
+      "failureHandling": [
+        "所有解析器处理：Sheet 不存在（比对开关未开启）、Sheet 为空、列数不匹配、数值解析失败、比率为 inf/NaN（基准为 0）、区分缺少内存分配记录与实测差异为零、通信算子空 Shape（排除出负载均衡分析）（SKILL.md L239-248）。",
+        "原始明细提取失败且未显式要求（--host-kernel 等）时自动降级为纯综合报告（README L147）。",
+        "任一侧 NPU 文本导出缺 trace_view.json 时跳过 compare，仅生成原始明细报告（README L127-129）。",
+        "--skip_install 且 msprof-analyze 未安装 → 报错退出并提示先 pip install；自动安装失败 → 提示检查网络后手动安装（run_compare.py L130-135）。",
+        "个别 Sheet 缺失（如 MindSpore 无算子/内存比对）由解析器标注原因后继续（README L147）。",
+        "部分覆盖按已对齐子集计算差值并标注左侧完整规模；待定位的对端数值留空（SKILL.md L36）。",
+        "仅能定位部分热点、无法确定完整序列时保留左侧记录，对端标为「序列未定位」（SKILL.md L52）。"
+      ],
+      "stats": {
+        "fileCount": 30,
+        "totalBytes": 310868,
+        "subdirectories": [
+          "references",
+          "scripts",
+          "scripts\\parsers",
+          "tests"
+        ],
+        "excludedDirNames": [
+          ".git",
+          "__pycache__",
+          "node_modules"
+        ],
+        "excluded": {
+          "dirCount": 3,
+          "dirs": [
+            "scripts/__pycache__",
+            "scripts/parsers/__pycache__",
+            "tests/__pycache__"
+          ],
+          "fileCount": 36,
+          "bytes": 479687,
+          "note": "Pre-existing cache directories (all dated 2026-11-05..2026-11-30, before this read-only survey); excluded from fileCount/totalBytes."
+        },
+        "files": [
+          {
+            "path": "README.md",
+            "bytes": 11483
+          },
+          {
+            "path": "SKILL.md",
+            "bytes": 20367
+          },
+          {
+            "path": "references/analysis_methodology.md",
+            "bytes": 17720
+          },
+          {
+            "path": "references/compare_quickstart.md",
+            "bytes": 4177
+          },
+          {
+            "path": "scripts/cross_trace.py",
+            "bytes": 16177
+          },
+          {
+            "path": "scripts/csv_translator.py",
+            "bytes": 9802
+          },
+          {
+            "path": "scripts/execution_panel.html",
+            "bytes": 7614
+          },
+          {
+            "path": "scripts/host_kernel.py",
+            "bytes": 18890
+          },
+          {
+            "path": "scripts/host_kernel_report.py",
+            "bytes": 10836
+          },
+          {
+            "path": "scripts/html_generator.py",
+            "bytes": 37786
+          },
+          {
+            "path": "scripts/kernel_attribution.py",
+            "bytes": 20221
+          },
+          {
+            "path": "scripts/kernel_execution.py",
+            "bytes": 11940
+          },
+          {
+            "path": "scripts/kernel_sheets.py",
+            "bytes": 2799
+          },
+          {
+            "path": "scripts/main_analyzer.py",
+            "bytes": 14343
+          },
+          {
+            "path": "scripts/npu_source.py",
+            "bytes": 6481
+          },
+          {
+            "path": "scripts/profile_identity.py",
+            "bytes": 8808
+          },
+          {
+            "path": "scripts/report.css",
+            "bytes": 11949
+          },
+          {
+            "path": "scripts/report_layout.js",
+            "bytes": 1899
+          },
+          {
+            "path": "scripts/run_compare.py",
+            "bytes": 20584
+          },
+          {
+            "path": "scripts/parsers/__init__.py",
+            "bytes": 31
+          },
+          {
+            "path": "scripts/parsers/api_compare.py",
+            "bytes": 3128
+          },
+          {
+            "path": "scripts/parsers/common.py",
+            "bytes": 1747
+          },
+          {
+            "path": "scripts/parsers/communication.py",
+            "bytes": 2602
+          },
+          {
+            "path": "scripts/parsers/kernel.py",
+            "bytes": 13575
+          },
+          {
+            "path": "scripts/parsers/memory.py",
+            "bytes": 3735
+          },
+          {
+            "path": "scripts/parsers/module.py",
+            "bytes": 4183
+          },
+          {
+            "path": "scripts/parsers/operator.py",
+            "bytes": 4172
+          },
+          {
+            "path": "scripts/parsers/overall_metrics.py",
+            "bytes": 5996
+          },
+          {
+            "path": "tests/test_kernel_attribution.py",
+            "bytes": 7137
+          },
+          {
+            "path": "tests/test_profile_identity.py",
+            "bytes": 10686
+          }
+        ]
+      }
+    }
+  ]
+}

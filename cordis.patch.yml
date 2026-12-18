@@ -1,0 +1,6 @@
+# 智析 · Insight Agent 的 bundle patch：插入一个插件行。
+# 可在 profile 的 cordis.patch.yml 中用同名 id 覆盖 config（用户层优先）。
+- insert:
+    - id: insight-agent
+      name: 'dsh-plugin-insight-agent'
+      config: {}

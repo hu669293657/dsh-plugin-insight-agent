@@ -1,0 +1,37 @@
+﻿=== t11-bmc exit=0 elapsed=2018s session=session-3b5da0f1-fe3c-4a83-b4c8-a47e2523f04b ===
+tools:  {"action":"auto","data_paths":["D:\\dsh-insight-data-test\\fixtures\\case1\\bmc\\dump_info"],"message":"这台服务器频繁出现 NPU 异常掉卡，偶尔伴随通信超时，帮我分析。BMC 一键收集日志在 D:\\dsh-insight-data-test\\fixtures\\case1\\bmc\\dump_info。"}
+stderr: [insight][warn] [insight] 当前 DSH 未提供 connection.rpc，插件 Web UI 的数据通道不可用（工具与诊断功能不受影响）
+final: ## 诊断进展（CASE-20261218-0004，已暂停）
+
+分析已跑完 3 轮，现有日志只能支撑「一次 BMC 级过温禁用」，不足以解释你说的**频繁掉卡**和**偶尔通信超时**，因此已停止重复分析，等你补充数据或调整方向。
+
+### 已确认（有日志直接支撑）
+- **2026-11-30 09:40:17**，BMC 记录一条 Major 级事件：`NPU3 Device disabled due to over-temperature`（eventlog.txt 第 3 行）。NPU3 温度越限后被持续禁用 **28 分 14 秒**。
+- 一份**无时间戳**的传感器快照显示：`NPU3_Temp = 96°C`（阈值 95°C，超 1°C），而 `NPU0_Temp = 61°C` 正常。
+- 同一快照中 `PSU2_Fan = 1200 RPM`，仅为阈值 2000 RPM 的 60%；事件日志里也有「PSU2 Fan speed abnormal」，但时间在 NPU3 被禁用**之后 45 秒**。
+- 2026-12-01 有一次 HCCL 超时，与前一日热事件相隔约 24 小时 20 分钟，且靠近一次 Info 级 Power cycle——目前只能确认属于**不同时间簇**。
+- 你给的 `dump_info` 目录只有 3 个文件、约 479 B，**不是标准全量一键收集包**。
+
+### 当前判断
+| 结论 | 级别 | 证据 |
+|---|---|---|
+| NPU3 过温触发 BMC 热保护禁用（单次直接机制，非过温的底层根因） | 已确认 | E001, E002, E006 |
+| PSU2 风扇低速可能参与或加剧 NPU3 过温 | 假设 | E003, E008, E009 |
+| NPU3 局部散热 / 散热器接触 / 槽位风道异常导致单卡过温 | 假设 | E001, E006, E007, E009 |
+| HCCL 超时可能由设备不可用、恢复过程、进程异常或独立链路问题导致 | 假设 | E001, E004, E012 |
+
+**已排除**：标准解析器给出的「NPU 数量 0」「无逻辑盘」不作为本次故障证据；当前 eventlog 中没有 PCIe 链路、复位或 watchdog 事件。
+
+**尚未验证**：BMC 的「Device disabled」是否等于 OS 侧可见的掉卡；掉卡次数是否与「频繁」相符；通信超时与掉卡的因果关系。
+
+### 需要你确认的三件事
+1. **完整 BMC 一键收集包（P0）**：能否在 iBMC 上重新执行一次完整一键收集并保留原始压缩包？当前目录只有 3 个文件，缺事件全量、SEL、传感器历史、FRU、PCIe、供电和风扇信息。
+2. **OS 侧掉卡时间线（P1）**：在故障机 Host 侧（容器外，root）执行 `dmesg -T | grep -iE 'npu|pcie|aicpu|device'` 和 `npu-smi info`，并采集 Ascend 驱动日志/plog（含 device-*、host-*），保留完整时间戳；或者提供运维侧的掉卡告警时间点。
+3. **HCCL 拓扑与链路数据（P0）**：作业 rank_table、NPU 拓扑映射（验证 rank 3 ↔ NPU3）、HCCN/交换机端口错误计数，以及主机与 BMC 的时间（用于排除时钟偏差）。主动通信测试请先确认不影响业务。
+
+如果这些都拿不到，告诉我，我可以换方向：先用现有数据重跑 device 日志的首错与传播链分析（该子任务因前置条件未满足被取消），或者你直接指定要排除/聚焦的方向。
+
+### 报告
+- `D:\dsh-insight-data-test\cases\CASE-20261218-0004\reports\diagnosis_report.md`
+- `D:\dsh-insight-data-test\cases\CASE-20261218-0004\reports\diagnosis_report.html`
+- `D:\dsh-insight-data-test\cases\CASE-20261218-0004\reports\diagnosis_result.json`

@@ -1,0 +1,8 @@
+﻿=== t20-disabled exit=0 elapsed=15s session=session-719741d8-edcb-460e-bef0-6b9a33a90af0 ===
+tools: 
+stderr: 
+final: 我无法完成这个请求：当前会话中没有 `insight_skills` 这个工具，所以无法以 `action=list` 调用它。
+
+我这边可用的工具里没有它，会话的 Skill 目录里也没有同名或相关的 Skill。我不会编造识别数量和名称列表。
+
+如果你希望我换个途径查找（例如在工作区里查找该插件的命令行或脚本），请告诉我。

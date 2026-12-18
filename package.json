@@ -1,0 +1,44 @@
+{
+  "name": "dsh-plugin-insight-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "智析 · Insight Agent —— 基于多智能体协作、动态技能调度和证据驱动的智能分析诊断助手",
+  "keywords": ["dsh", "plugin", "diagnosis", "multi-agent", "skill-routing"],
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "package": "node scripts/package.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}

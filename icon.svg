@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="智析 · Insight Agent">
+  <g fill="none" stroke="#247bbf" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="15.5" cy="15.5" r="10.2"/>
+    <path d="M23.2 23.2 L31 31"/>
+  </g>
+  <g stroke="#247bbf" stroke-width="1.6" stroke-linecap="round">
+    <path d="M15.5 9.6 L20.4 17.9 L10.6 17.9 Z" fill="none"/>
+  </g>
+  <g fill="#247bbf">
+    <circle cx="15.5" cy="9.6" r="2.3"/>
+    <circle cx="20.4" cy="17.9" r="2.3"/>
+    <circle cx="10.6" cy="17.9" r="2.3"/>
+  </g>
+</svg>

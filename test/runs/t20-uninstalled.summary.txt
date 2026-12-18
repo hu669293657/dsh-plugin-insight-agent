@@ -1,0 +1,8 @@
+﻿=== t20-uninstalled exit=0 elapsed=11s session=session-aad7e207-8c8d-4587-8fdc-c56b4a4c8ece ===
+tools: 
+stderr: 
+final: 我无法执行这个请求：这个会话中没有 `insight_skills` 工具。
+
+我当前可用的工具是文件读写与搜索、PowerShell、任务/目标管理、子代理、网页抓取、工作流和 `skill`（技能加载），其中没有任何名为 `insight_skills` 的工具，技能目录里也没有对应项。因此没有可报告的识别数量和 Skill 名称列表，我不会编造结果。
+
+如果这个工具由某个插件提供，可能需要在会话中启用该插件后才能调用。
