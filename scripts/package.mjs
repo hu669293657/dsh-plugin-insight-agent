@@ -1,4 +1,4 @@
-// 打包脚本：生成完整源码工程 ZIP 与 npm 可安装包 TGZ。
+// 打包脚本：生成完整源码工程 ZIP 与 npm 可安装包 TGZ（含随包内置的 skills/）。
 // 用法：node scripts/package.mjs
 import { promises as fsp } from 'node:fs'
 import path from 'node:path'
@@ -11,6 +11,10 @@ const pkg = JSON.parse(await fsp.readFile(path.join(root, 'package.json'), 'utf8
 const dist = path.join(root, 'dist')
 const base = `${pkg.name}-${pkg.version}`
 const zipFile = path.join(dist, `${base}.zip`)
+const expectedSkills = [
+  'ascend-dump-analyzer', 'cluster-analysis', 'cluster-compare', 'cpu-host-performance',
+  'ibmc-analyzer', 'issue-analyzer', 'prof-compare',
+]
 
 await fsp.rm(dist, { recursive: true, force: true })
 await fsp.mkdir(dist, { recursive: true })
@@ -54,19 +58,35 @@ console.log('ZIP:', zipFile, (await fsp.stat(zipFile)).size, 'bytes')
 const list = spawnSync('tar', ['-t', '-f', zipFile], { encoding: 'utf8', shell: false })
 const files = (list.stdout || '').split(/\r?\n/).filter(Boolean)
 console.log('ZIP 文件数:', files.length)
-for (const must of ['index.js', 'cordis.patch.yml', 'package.json', 'lib/client.js', 'lib/engine.js', 'locale/zh.json', 'icon.svg', 'README.md']) {
+for (const must of ['index.js', 'cordis.patch.yml', 'package.json', 'lib/client.js', 'lib/engine.js', 'lib/bundled-skills.js', 'locale/zh.json', 'icon.svg', 'README.md', 'INSTALL.md']) {
   if (!files.some(f => f.endsWith(must))) {
     console.error('ZIP 缺少文件:', must)
+    process.exit(1)
+  }
+}
+for (const skill of expectedSkills) {
+  if (!files.some(f => f.endsWith(`skills/${skill}/SKILL.md`))) {
+    console.error('ZIP 缺少内置 Skill:', skill)
     process.exit(1)
   }
 }
 const tgzList = spawnSync('tar', ['-t', '-z', '-f', tgz], { encoding: 'utf8', shell: false })
 const tgzFiles = (tgzList.stdout || '').split(/\r?\n/).filter(Boolean)
 console.log('TGZ 文件数:', tgzFiles.length)
-for (const must of ['package/index.js', 'package/cordis.patch.yml', 'package/lib/client.js', 'package/locale/zh.json', 'package/icon.svg']) {
+for (const must of ['package/index.js', 'package/cordis.patch.yml', 'package/lib/client.js', 'package/lib/bundled-skills.js', 'package/locale/zh.json', 'package/icon.svg']) {
   if (!tgzFiles.some(f => f === must)) {
     console.error('TGZ 缺少文件:', must)
     process.exit(1)
   }
+}
+for (const skill of expectedSkills) {
+  if (!tgzFiles.some(f => f === `package/skills/${skill}/SKILL.md`)) {
+    console.error('TGZ 缺少内置 Skill:', skill)
+    process.exit(1)
+  }
+}
+if (tgzFiles.some(f => f.includes('__pycache__') || f.endsWith('.pyc'))) {
+  console.error('TGZ 不应包含 Python 缓存文件')
+  process.exit(1)
 }
 console.log('打包完成')

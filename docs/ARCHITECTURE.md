@@ -15,7 +15,7 @@
 智析引擎（Host 插件 dsh-plugin-insight-agent，进程内）
   ├─ Intent Analyzer      用户消息理解（模型调用，结构化 JSON）
   ├─ Data Inspector       只读识别文件/目录的数据形态、时间范围、指纹
-  ├─ Skill Registry       本地 Skill 自动发现、索引、冲突/失败检测、渐进式加载
+  ├─ Skill Registry       插件内置 skills/ 的索引、冲突/失败检测、渐进式加载（不扫描本机目录）
   ├─ Skill Router         语义路由（模型）+ 元数据 + 数据识别 + 规则约束
   ├─ Diagnosis Planner    任务图：并行 / 依赖 / 复用 / 环检测 / 重型任务标记
   ├─ SubAgent Manager     真实 DSH 子 Agent：有界并发、超时、重试、取消、隔离
@@ -43,7 +43,8 @@
 | 子 Agent 通过 `ctx.subagents.startActivation` 创建（provider `spawn`，`delivery: 'caller'`） | 使用 DSH 原生机制，结果直接回到引擎；不是用普通模型请求模拟 |
 | `outputSchema` 强制结构化输出 | 子 Agent 结果可机器校验；未交卷时降级为文本解析并标注 |
 | 子 Agent 的 `maxDepth = 父深度 + 1` + 工具限制 | 禁止再创建下级；workflow 工具的 `agent()` 不受 maxDepth 约束，因此同时在 `agent/created` 事件里 `ctx.tools.restrict` 禁用委派类工具 |
-| 子 Agent 的 cwd = 自己的输出目录 | 写入天然隔离；原始数据与 Skill 目录保持只读 |
+| 子 Agent 的 cwd = 自己的输出目录 | 写入天然隔离；原始数据与插件内置 Skill 保持只读 |
+| Skill 随插件包发布（`skills/`） | 安装即用、版本可复现、无需用户准备本地 Skill 目录；升级插件即升级 Skill |
 | 路由 = 模型语义决策 + 规则层 | 规则层只做召回、合法性、用户指令、复用与上限，不做最终选择 |
 | 适配程度只用 high / medium / low | 避免没有校准依据的精确概率 |
 | 输入数据指纹 + 分析后完整性校验 | 检测脚本是否改动了用户原始数据；发现变化会在报告中告警 |
@@ -73,7 +74,7 @@
 <dataDir>/
 ├── config/settings.json            用户设置（UI 保存）
 ├── config/skills-state.json        Skill 启用/禁用
-├── registry/skill_inventory.json   真实 Skill 清单
+├── registry/skill_inventory.json   内置 Skill 索引
 ├── registry/skill_inventory.md
 └── cases/CASE-YYYYMMDD-NNNN/
     ├── case.json                   问题、输入、用户陈述、排除、轮次、假设、结论、报告版本

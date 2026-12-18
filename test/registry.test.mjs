@@ -27,16 +27,18 @@ async function fixture() {
   return { root, skills, data }
 }
 
-test('registry scans real files, excludes node_modules, detects conflicts and errors', async () => {
+test('registry indexes its bundled directory, excludes caches, detects conflicts and errors', async () => {
   const { root, skills, data } = await fixture()
-  const registry = new SkillRegistry({ roots: [skills, path.join(root, 'missing-root')], dataDir: data })
+  const registry = new SkillRegistry({ bundledDir: skills, dataDir: data })
   await registry.init()
   const summary = registry.summary()
+  assert.equal(summary.source, 'bundled')
+  assert.equal(summary.bundledDir, path.resolve(skills))
   assert.equal(summary.total, 5, 'alpha, beta, broken, dup, gamma')
   assert.equal(summary.ok, 3)
   assert.equal(summary.conflicts, 1)
   assert.equal(summary.errors, 1)
-  assert.equal(summary.scanErrors.length, 1, 'missing root is reported')
+  assert.equal(summary.scanErrors.length, 0)
   const alpha = registry.get('alpha')
   assert.ok(alpha)
   assert.equal(alpha.status, 'ok')
@@ -56,16 +58,43 @@ test('registry scans real files, excludes node_modules, detects conflicts and er
   assert.ok(alpha.inferred.relatedSkills.some(r => r.name === 'beta'))
   // inventory files
   const inv = JSON.parse(await fsp.readFile(path.join(data, 'registry', 'skill_inventory.json'), 'utf8'))
+  assert.equal(inv.schema, 'insight-agent/skill-inventory@2')
+  assert.equal(inv.source, 'bundled')
   assert.equal(inv.skills.length, 5)
+  assert.equal('roots' in inv, false, 'no local root list is exported any more')
   const md = await fsp.readFile(path.join(data, 'registry', 'skill_inventory.md'), 'utf8')
+  assert.match(md, /内置 Skill 清单/)
   assert.match(md, /原始声明（declared）/)
   assert.match(md, /自动推断（inferred/)
+  assert.match(md, /运行时不扫描本机 Skill 目录/)
   await fsp.rm(root, { recursive: true, force: true })
 })
 
-test('registry supports progressive loading, enable/disable, refresh diff and stale cleanup', async () => {
+test('registry requires bundledDir and ignores legacy roots options', async () => {
   const { root, skills, data } = await fixture()
-  const registry = new SkillRegistry({ roots: [skills], dataDir: data })
+  assert.throws(() => new SkillRegistry({ dataDir: data }), /bundledDir/)
+  const registry = new SkillRegistry({
+    roots: ['Z:\\does-not-exist', 'D:\\dsh-plugin'],
+    bundledDir: skills,
+    dataDir: data,
+  })
+  await registry.init()
+  assert.equal(registry.summary().ok, 3, 'only the explicit bundledDir is indexed')
+  assert.equal(registry.summary().bundledDir, path.resolve(skills))
+  assert.equal('setRoots' in registry, false)
+  assert.equal('ensureFresh' in registry, false)
+
+  const missing = new SkillRegistry({ bundledDir: path.join(root, 'missing-bundled-dir'), dataDir: path.join(root, 'data2') })
+  await missing.init()
+  assert.equal(missing.summary().ok, 0)
+  assert.equal(missing.summary().scanErrors.length, 1)
+  assert.match(missing.summary().scanErrors[0].error, /重新安装插件/)
+  await fsp.rm(root, { recursive: true, force: true })
+})
+
+test('registry supports progressive loading, enable/disable, explicit reindex and stale cleanup', async () => {
+  const { root, skills, data } = await fixture()
+  const registry = new SkillRegistry({ bundledDir: skills, dataDir: data })
   await registry.init()
   assert.deepEqual(registry.routable().map(e => e.name).sort(), ['alpha', 'beta', 'gamma'])
   const sections = await registry.getSections('alpha')
@@ -73,15 +102,22 @@ test('registry supports progressive loading, enable/disable, refresh diff and st
   const instructions = await registry.getInstructions('alpha')
   assert.match(instructions.content, /# Alpha/)
   assert.ok(!instructions.content.includes('name: alpha'), 'frontmatter removed')
+
+  let changes = 0
+  registry.onChange = () => { changes++ }
   // disable
   await registry.setEnabled('beta', false)
   assert.ok(!registry.routable().some(e => e.name === 'beta'))
+  assert.equal(changes, 1, 'disable notifies the native skill provider')
   const catalog = registry.catalogForPrompt()
   assert.ok(!catalog.includes('beta'))
   await registry.setEnabled('beta', true)
-  // add a new skill → refresh detects
+  assert.equal(changes, 2, 'enable notifies the native skill provider')
+
+  // New files are NOT discovered automatically. Only the explicit reindex (tool refresh) sees them.
   await fsp.mkdir(path.join(skills, 'delta'), { recursive: true })
   await fsp.writeFile(path.join(skills, 'delta', 'SKILL.md'), '---\nname: delta\ndescription: 新增 Skill。\n---\n# Delta', 'utf8')
+  assert.equal(registry.get('delta'), undefined, 'no background filesystem rescans')
   const diff = await registry.scan()
   assert.deepEqual(diff.added, ['delta'])
   assert.ok(registry.get('delta'))
@@ -94,17 +130,5 @@ test('registry supports progressive loading, enable/disable, refresh diff and st
   const diff3 = await registry.scan()
   assert.deepEqual(diff3.removed, ['delta'])
   assert.equal(registry.get('delta'), undefined)
-  await fsp.rm(root, { recursive: true, force: true })
-})
-
-test('registry handles multiple roots and duplicate names across roots', async () => {
-  const { root, skills, data } = await fixture()
-  const second = path.join(root, 'second')
-  await fsp.mkdir(path.join(second, 'alpha'), { recursive: true })
-  await fsp.writeFile(path.join(second, 'alpha', 'SKILL.md'), '---\nname: alpha\ndescription: 第二个根目录中的 alpha。\n---\n', 'utf8')
-  const registry = new SkillRegistry({ roots: [skills, second], dataDir: data })
-  await registry.init()
-  assert.equal(registry.get('alpha').root, skills, 'first root wins')
-  assert.equal(registry.summary().conflicts, 2, 'dup in first root + alpha in second root')
   await fsp.rm(root, { recursive: true, force: true })
 })

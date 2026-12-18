@@ -1,10 +1,11 @@
-// 临时冒烟脚本：验证 SkillRegistry 能真实扫描 D:\dsh-plugin
+// 冒烟脚本：验证 SkillRegistry 能读取随插件打包的 skills/（不访问任何用户本地 Skill 目录）。
 import { SkillRegistry } from '../lib/registry.js'
+import { BUNDLED_SKILLS_DIR } from '../lib/bundled-skills.js'
 import path from 'node:path'
+import os from 'node:os'
 
-const dataDir = process.argv[2] ?? 'D:\\dsh-insight-data'
-const roots = (process.argv[3] ?? 'D:\\dsh-plugin').split(';')
-const registry = new SkillRegistry({ roots, dataDir })
+const dataDir = process.argv[2] ?? path.join(os.tmpdir(), 'insight-smoke-data')
+const registry = new SkillRegistry({ bundledDir: BUNDLED_SKILLS_DIR, dataDir })
 await registry.init()
 console.log(JSON.stringify(registry.summary(), null, 2))
 for (const e of registry.all) {

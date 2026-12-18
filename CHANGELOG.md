@@ -1,5 +1,23 @@
 # 版本更新记录
 
+## 1.1.0（2026-12-18）
+
+### 重要变更：内置 Skill，不再扫描本地目录
+- **内置 7 个 Skill**：`skills/` 随插件包发布（`ascend-dump-analyzer`、`cluster-analysis`、`cluster-compare`、`cpu-host-performance`、`ibmc-analyzer`、`issue-analyzer`、`prof-compare`），安装插件即安装 Skill。
+- **移除本地 Skill 扫描**：`SkillRegistry` 只接受 `bundledDir`；删除 `skillRoots`、`autoRefreshSkills`、`ensureFresh()`、`setRoots()` 以及相关设置/API/UI。旧配置值被忽略，不再读取、监听或定时重扫用户本地目录。
+- **可移植的默认数据目录**：由 Windows 专用的 `D:\dsh-insight-data` 改为所有平台统一使用 `<用户主目录>/dsh-insight-data`；仍可用 `DSH_INSIGHT_DATA_DIR` 或插件行 `dataDir` 覆盖。1.0.0 的旧数据目录不会自动迁移或删除。
+- 修复禁用/启用内置 Skill 时未通知 DSH 原生 Skill 提供方缓存失效的问题。
+- UI 文案更新为「内置 Skill / 重新加载内置 Skill」；Skill 管理显示来源与内置目录，不再显示本地根目录；设置页移除 Skill 根目录并显示 Skill 来源说明。
+- 新增维护者脚本 `scripts/sync-bundled-skills.mjs`，从指定源目录同步内置 Skill（默认忽略 Python 缓存与依赖目录，不跟随符号链接）。
+- 新增 `INSTALL.md` 面向所有用户的 GitHub 安装指南；README / FAQ / CONFIGURATION / USER_GUIDE / ADDING_SKILLS / UPGRADE_ROLLBACK 全面更新为内置 Skill 流程。
+- 自动化测试扩展至 65 项，新增内置 7 个 Skill 的完整性断言、旧配置忽略断言与打包清单断言。
+- 发布渠道：GitHub 公共仓库 <https://github.com/hu669293657/dsh-plugin-insight-agent>，推荐通过 GitHub 仓库地址或 Release TGZ 安装，1.1.0 起无需本地 Skill 目录。
+
+### 已知限制
+- Web UI 的 slot 渲染/主题/交互仍以 Chat 工具链实测为主；可视化效果以实际安装后界面为准。
+- Linux 未做真机实测。
+- Skill 依赖的 Python 解释器与第三方分析工具（如 `msprof-analyze`）仍需按具体 Skill 的场景在目标机器上可用；插件安装本身无 JS 依赖。
+
 ## 1.0.0（2026-12-18）
 
 首个版本。
@@ -22,5 +40,5 @@
 - 插件不导出 schemastery `Config`（零 DSH 运行时依赖），因此 DSH 设置页不会为它自动生成表单；使用插件自带设置页。
 - 主控决策依赖模型调用；模型不可用时意图理解降级为保守规则，路由与复核会失败并如实报告。
 - 子 Agent 审批策略由 DSH 固定为 `never`。
-- Web UI 已在测试 Profile 的 Web 服务中发布 Client 包，但尚未在浏览器中做可视化验证（见 `docs/TEST_REPORT.md` §6）。
+- Web UI 已在测试 Profile 的 Web 服务中发布 Client 包，但尚未在浏览器中做可视化验证（见 `docs/TEST_REPORT-v1.0.0.md` §6）。
 - Linux 未实测。

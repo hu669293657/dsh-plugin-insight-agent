@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Insight Agent",
-    "description": "Evidence-driven analysis and diagnosis assistant built on multi-agent collaboration and dynamic skill routing. Describe the problem, get an intelligent analysis and a root-cause conclusion. It discovers local skills, selects the right ones, dispatches real DSH subagents in parallel, tracks an evidence chain, asks for missing data and writes Markdown/HTML/JSON reports. Describe a problem or provide logs, files or directories in chat to start; the Insight panel in the sidebar opens the workbench. Turning it off disables the diagnosis tools and UI without affecting other sessions."
+    "description": "Evidence-driven analysis and diagnosis assistant built on multi-agent collaboration and dynamic skill routing. It ships with 7 bundled Ascend and performance-diagnosis skills inside the plugin package and never scans local skill directories. Describe the problem to get an intelligent analysis and root-cause conclusion; it selects bundled skills, dispatches real DSH subagents in parallel, tracks an evidence chain, asks for missing data and writes Markdown/HTML/JSON reports. Describe a problem or provide logs, files or directories in chat to start; the Insight panel in the sidebar opens the workbench. Turning it off disables the diagnosis tools and UI without affecting other sessions."
   }
 }

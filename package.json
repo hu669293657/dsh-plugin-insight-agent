@@ -1,10 +1,18 @@
 {
   "name": "dsh-plugin-insight-agent",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "智析 · Insight Agent —— 基于多智能体协作、动态技能调度和证据驱动的智能分析诊断助手",
-  "keywords": ["dsh", "plugin", "diagnosis", "multi-agent", "skill-routing"],
+  "description": "智析 · Insight Agent —— 内置 7 个昇腾/性能诊断 Skill、基于多智能体协作和证据驱动的 DSH 智能分析诊断助手",
+  "keywords": ["dsh", "plugin", "diagnosis", "multi-agent", "skill-routing", "bundled-skills"],
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hu669293657/dsh-plugin-insight-agent.git"
+  },
+  "homepage": "https://github.com/hu669293657/dsh-plugin-insight-agent#readme",
+  "bugs": {
+    "url": "https://github.com/hu669293657/dsh-plugin-insight-agent/issues"
+  },
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -18,6 +26,7 @@
   "files": [
     "index.js",
     "lib",
+    "skills",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
@@ -29,6 +38,7 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
+    "sync-skills": "node scripts/sync-bundled-skills.mjs",
     "package": "node scripts/package.mjs"
   },
   "dsh": {

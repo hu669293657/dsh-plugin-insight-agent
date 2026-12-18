@@ -1,6 +1,6 @@
 // 智析 · Insight Agent —— DSH 原生插件入口（Host 侧）。
 // 插件能力：
-//   1. 本地 Skill 自动发现与索引（lib/registry.js），并注册为 DSH 原生 Skill 提供方；
+//   1. 插件内置 Skill 的索引（lib/registry.js，来源仅为随包 skills/），并注册为 DSH 原生 Skill 提供方；
 //   2. 主控 Agent 工具（lib/tools.js）：意图理解、动态 Skill 路由、诊断计划、真实子 Agent 调度、
 //      证据链、缺失数据追问、多轮续诊、报告生成；
 //   3. Web UI 数据通道（lib/api.js，RPC '/insight'）。
@@ -11,6 +11,7 @@ import { registerInsightSkillProvider } from './lib/skills-provider.js'
 import { registerTools } from './lib/tools.js'
 import { registerApi } from './lib/api.js'
 import { createLogger } from './lib/util.js'
+import { BUNDLED_SKILLS_DIR } from './lib/bundled-skills.js'
 
 export const name = 'insight-agent'
 export const inject = ['tools', 'systemPrompt']
@@ -36,10 +37,9 @@ export async function apply(ctx, config) {
   const settings = new SettingsManager({ rowConfig: config, logger })
   await settings.init()
   const registry = new SkillRegistry({
-    roots: settings.skillRoots,
+    bundledDir: BUNDLED_SKILLS_DIR,
     dataDir: settings.dataDir,
     logger,
-    autoRefreshMs: settings.autoRefreshSkills ? 10000 : Number.MAX_SAFE_INTEGER,
   })
   await registry.init()
   const engine = new InsightEngine({ ctx, settings, logger, registry })
@@ -66,6 +66,7 @@ export async function apply(ctx, config) {
 
   const summary = registry.summary()
   logger.info(
-    `[insight] 智析 · Insight Agent 已启动：Skill ${summary.ok}/${summary.total}（根目录 ${summary.roots.join('；')}），数据目录 ${settings.dataDir}，最大并行 ${settings.maxParallelAgents}`,
+    `[insight] 智析 · Insight Agent 已启动：内置 Skill ${summary.ok}/${summary.total}（随插件打包，运行时来源 ${BUNDLED_SKILLS_DIR}），数据目录 ${settings.dataDir}，最大并行 ${settings.maxParallelAgents}`,
   )
+  if (summary.scanErrors.length) logger.warn?.(`[insight] 内置 Skill 索引告警：${summary.scanErrors.map(e => e.error).join('；')}`)
 }

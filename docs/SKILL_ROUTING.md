@@ -8,7 +8,7 @@
 2. 用户陈述的事实（未验证，仅作为线索）；
 3. 用户明确指定 / 排除的 Skill 与方向；
 4. 数据识别结果：每个输入路径的类型、大小、时间范围、扩展名分布、识别到的数据集（数据形态、置信度、依据、样例文件）；
-5. 候选 Skill 元数据：description（正式声明）、自动推断的输入类型 / 输出 / 关联 Skill / 风险标记;
+5. 候选内置 Skill 元数据：description（正式声明）、自动推断的输入类型 / 输出 / 关联 Skill / 风险标记;
 6. 候选 Skill 的“触发 / 输入 / 不适用”分节（Skill 原文节选）;
 7. 历史轮次（每轮意图、选择的 Skill、任务状态与首条发现）、已有证据、当前假设、数据请求状态。
 
@@ -70,16 +70,17 @@
 
 ## 5. Skill 索引
 
-- 阶段 1（扫描）：只读 SKILL.md 的 frontmatter、标题结构与目录文件清单；不执行任何脚本；排除 node_modules、.git、缓存与输出目录；不跟随符号链接。
+- 唯一来源：插件包内 `skills/`（`lib/bundled-skills.js` 的 `BUNDLED_SKILLS_DIR`）；启动时只索引该目录，**不读取用户本地 Skill 目录**，路由前不会重扫/监听文件变化。
+- 阶段 1（索引）：只读内置 SKILL.md 的 frontmatter、标题结构与目录文件清单；不执行任何脚本；排除 node_modules、.git、缓存与输出目录；不跟随符号链接；同步脚本已排除 `__pycache__` / `.pyc` 等缓存。
 - 阶段 2（候选）：按需读取“触发 / 输入 / 不适用 / 采集”分节。
 - 阶段 3（选中）：按需加载 SKILL.md 完整指令，注入子 Agent 任务书。
 - 阶段 4：references / scripts / templates 由子 Agent 按路径只读访问。
 - `declared`（原始声明）与 `inferred`（自动推断）严格分离；推断项都带依据。
 - 同名冲突：按根目录顺序 + 路径顺序取第一个，其余标记 `conflict` 并记录被谁遮蔽。
 - 加载失败（缺 name / description、非 kebab-case、无法读取、过大）记录在 `errors`。
-- 内容摘要（SHA-256）用于判断修改；删除后自动从索引清理。
+- 内容摘要（SHA-256）用于标识内置 Skill 版本；显式调用 `refresh` 时重新索引同一个内置目录（发布包中通常无差异）。
 - 索引产物：`<dataDir>/registry/skill_inventory.json` 与 `skill_inventory.md`。
 
 ## 6. 注册为 DSH 原生 Skill
 
-插件把可路由的 Skill 以提供方 `insight-agent`（rank 900，优先级最低）注册到 `ctx.skills`，使主 Agent 与子 Agent 都能用原生 `skill` 工具加载；同名 Skill 由 DSH 官方文件系统提供方优先。禁用某个 Skill 后会调用 `invalidate()` 失效原生目录缓存。
+插件把可路由的内置 Skill 以提供方 `insight-agent`（rank 900，优先级最低）注册到 `ctx.skills`，使主 Agent 与子 Agent 都能用原生 `skill` 工具加载；同名 Skill 由 DSH 官方文件系统提供方优先（DSH 自身的 Skill 加载行为与本插件无关）。禁用某个内置 Skill 会通知并失效原生目录缓存。

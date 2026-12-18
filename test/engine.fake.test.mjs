@@ -86,7 +86,7 @@ async function harness({ responses, subagents, rowConfig = {} } = {}) {
   await fsp.writeFile(path.join(logs, 'plog', 'device.log'), '2026-11-01 10:00:00 ERROR HCCL timeout\n')
   await fsp.mkdir(host, { recursive: true })
   await fsp.writeFile(path.join(host, 'cpuinfo.txt'), 'processor : 0\n')
-  const registry = new SkillRegistry({ roots: [skills], dataDir: data })
+  const registry = new SkillRegistry({ bundledDir: skills, dataDir: data })
   await registry.init()
   const settings = new SettingsManager({ rowConfig: { dataDir: data, maxParallelAgents: 3, maxHeavyScripts: 2, maxAutoRounds: 5, maxRetries: 1, rateLimitBackoffMs: 1, ...rowConfig }, logger: silent })
   await settings.init()
